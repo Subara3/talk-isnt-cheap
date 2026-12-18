@@ -1,0 +1,174 @@
+{
+  "app": {
+    "name": "Talk Isn't Cheap",
+    "panelTitle": "Talk Isn't Cheap: usage & AI consent",
+    "ledgerTitle": "Talk Isn't Cheap: rights ledger",
+    "switchLanguage": "日本語",
+    "loading": "Loading…",
+    "error": "Something went wrong"
+  },
+  "status": {
+    "draft": "Draft",
+    "granted": "Terms recorded"
+  },
+  "field": {
+    "usageHeading": "Usage terms",
+    "client": "Client",
+    "lines": "Number of lines",
+    "media": "Where will the voice be used?",
+    "term": "For how long?",
+    "start": "Licence starts",
+    "territory": "Where in the world?",
+    "exclusive": "Exclusive to this client?",
+    "aiHeading": "AI consent (asked stage by stage)",
+    "aiHelp": "Performer unions and guidelines ask for separate, prior consent for each stage.",
+    "talent": "Talent",
+    "noTalent": "No assignee: assign the talent to this work item."
+  },
+  "media": {
+    "internal": "Internal only",
+    "game": "Video game",
+    "web": "Website / app",
+    "streaming": "Video streaming (YouTube, etc.)",
+    "audiobook": "Audiobook",
+    "radio": "Radio",
+    "tv": "TV / broadcast",
+    "ads": "Advertising"
+  },
+  "term": {
+    "6": "6 months",
+    "12": "1 year",
+    "36": "3 years",
+    "0": "Perpetual (no end date)"
+  },
+  "territory": {
+    "local": "One country",
+    "region": "A region (several countries)",
+    "world": "Worldwide"
+  },
+  "yesno": {
+    "yes": "Yes",
+    "no": "No"
+  },
+  "ai": {
+    "training": "Training an AI model on the voice",
+    "generation": "Generating a synthetic voice",
+    "use": "Using generated audio in a released work",
+    "unset": "Not asked yet",
+    "deny": "Refuses",
+    "allow": "Allows (licensed)"
+  },
+  "action": {
+    "save": "Save draft",
+    "grant": "Record agreed terms",
+    "reopen": "Reopen to renegotiate",
+    "saved": "Saved.",
+    "granted": "Terms recorded in the rights ledger.",
+    "saveCard": "Save rate card",
+    "cardSaved": "Rate card saved."
+  },
+  "missing": {
+    "talent": "Who will voice it?",
+    "title": "Ask the client before you quote",
+    "intro": "A fair price depends on how the voice will be used. These answers are missing:",
+    "client": "Who is the client?",
+    "lines": "How many lines will be recorded?",
+    "media": "Which media will the recording appear in?",
+    "term": "For how long will it be used?",
+    "start": "From which date?",
+    "territory": "In which countries?",
+    "exclusive": "Must the talent stay exclusive to you?",
+    "aiTraining": "Do you plan to train an AI model on this voice?",
+    "aiGeneration": "Do you plan to generate new lines with a synthetic version of this voice?",
+    "aiUse": "Will any AI-generated audio of this voice be used in the released work?",
+    "messageLabel": "Message to send to the client",
+    "messageOpening": "Thank you for your request. Before we can confirm the fee, could you tell us:",
+    "messageClosing": "The fee covers the uses agreed here only. Any other use, including AI training or voice generation, needs separate written consent."
+  },
+  "quote": {
+    "title": "Quote",
+    "session": "Session fee",
+    "usage": "Usage fee",
+    "ai": "AI licence fee",
+    "total": "Total",
+    "incomplete": "Draft quote: it will change once the missing answers are in.",
+    "flatTitle": "A per-line price alone would be {flat}.",
+    "flatBody": "Pricing only the lines leaves {gap} out of the fee for where and how long this voice is used.",
+    "historyTitle": "Your past jobs with the same media",
+    "historyBody": "Median {median} per line across {count} recorded jobs. This quote: {current} per line.",
+    "historyNone": "No recorded jobs with the same media in this space yet.",
+    "job": "Job",
+    "perLine": "Per line"
+  },
+  "graph": {
+    "title": "Context from Teamwork Graph",
+    "conflictTitle": "This talent refused AI use on a linked job",
+    "conflictBody": "{key} recorded \"Refuses\" for: {stage}. Get new written consent before allowing any of these here.",
+    "signalsTitle": "The client asked for uses that are not licensed",
+    "signalsBody": "These comments mention uses outside the current terms. Update the terms and the quote, or reply that they are not included.",
+    "workloadTitle": "Talent workload",
+    "workloadBody": "{name} has {count} open jobs assigned.",
+    "linkedTitle": "Linked jobs",
+    "linkedNone": "No linked jobs.",
+    "noRecord": "no terms recorded",
+    "unavailable": "Teamwork Graph data is not available right now:",
+    "openComment": "Open comment"
+  },
+  "signal": {
+    "tv": "TV / broadcast",
+    "radio": "Radio",
+    "ads": "Advertising",
+    "streaming": "Video streaming",
+    "world": "Worldwide use",
+    "perpetual": "Perpetual use",
+    "aiTraining": "AI training",
+    "aiGeneration": "AI voice generation"
+  },
+  "warning": {
+    "title": "Check these terms",
+    "buyout": "Perpetual and worldwide is a full buyout. Make sure the fee reflects that the talent can never license this recording again.",
+    "aiPerpetual": "AI consent without an end date. Consider a fixed term so the talent can review it later.",
+    "aiUseWithoutGeneration": "Using generated audio is allowed, but generating it is not. Check that this is intended."
+  },
+  "ledger": {
+    "tabAll": "All recorded terms",
+    "tabExpiring": "Expiring soon",
+    "tabAi": "AI consent",
+    "tabCard": "Rate card",
+    "empty": "No terms recorded yet. Open a job and use \"Record agreed terms\".",
+    "job": "Job",
+    "talent": "Talent",
+    "client": "Client",
+    "media": "Media",
+    "territory": "Territory",
+    "ends": "Ends",
+    "perpetual": "Perpetual",
+    "exclusive": "Exclusive",
+    "total": "Total",
+    "daysLeft": "Days left",
+    "expired": "Expired",
+    "expiringNone": "Nothing expires in the next 60 days.",
+    "statGrants": "Recorded jobs",
+    "statPerpetual": "Perpetual buyouts",
+    "statExpiring": "Expiring in 60 days",
+    "statAi": "Jobs with any AI use allowed",
+    "drafts": "{count} jobs still have open questions.",
+    "unassigned": "Unassigned"
+  },
+  "card": {
+    "intro": "Example rates are filled in. Replace them with your agency's own rates. Only Jira administrators can save changes.",
+    "currency": "Currency",
+    "sessionBase": "Session fee (flat)",
+    "perLine": "Fee per line",
+    "mediaWeight": "Usage weight per medium (× session fee)",
+    "termFactor": "Term multiplier",
+    "territoryFactor": "Territory multiplier",
+    "exclusivityFactor": "Exclusivity multiplier",
+    "aiWeight": "AI licence weight per stage (× session fee)"
+  },
+  "aiShort": {
+    "training": "Training",
+    "generation": "Generation",
+    "use": "Use in work"
+  }
+}

@@ -1,0 +1,174 @@
+{
+  "app": {
+    "name": "Talk Isn't Cheap",
+    "panelTitle": "Talk Isn't Cheap：使用範囲とAIの同意",
+    "ledgerTitle": "Talk Isn't Cheap：権利台帳",
+    "switchLanguage": "English",
+    "loading": "読み込み中…",
+    "error": "エラーが発生しました"
+  },
+  "status": {
+    "draft": "下書き",
+    "granted": "条件を記録済み"
+  },
+  "field": {
+    "usageHeading": "使用条件",
+    "client": "依頼主",
+    "lines": "セリフ数",
+    "media": "どこで使われますか",
+    "term": "使用期間",
+    "start": "使用開始日",
+    "territory": "使用する地域",
+    "exclusive": "この依頼主の独占ですか",
+    "aiHeading": "AIへの同意（段階ごとに確認）",
+    "aiHelp": "実演家の団体やガイドラインは、段階ごとに事前の同意を取ることを求めています。",
+    "talent": "声優",
+    "noTalent": "担当者がいません。この課題に声優を割り当ててください。"
+  },
+  "media": {
+    "internal": "社内利用のみ",
+    "game": "ゲーム",
+    "web": "Webサイト・アプリ",
+    "streaming": "動画配信（YouTubeなど）",
+    "audiobook": "オーディオブック",
+    "radio": "ラジオ",
+    "tv": "テレビ・放送",
+    "ads": "広告"
+  },
+  "term": {
+    "6": "6か月",
+    "12": "1年",
+    "36": "3年",
+    "0": "無期限"
+  },
+  "territory": {
+    "local": "1か国",
+    "region": "地域（複数の国）",
+    "world": "全世界"
+  },
+  "yesno": {
+    "yes": "はい",
+    "no": "いいえ"
+  },
+  "ai": {
+    "training": "声をAIの学習に使う",
+    "generation": "声を合成して新しく作る",
+    "use": "合成した音声を作品に使う",
+    "unset": "未確認",
+    "deny": "許可しない",
+    "allow": "許可する（有料）"
+  },
+  "action": {
+    "save": "下書きを保存",
+    "grant": "合意した条件を記録",
+    "reopen": "条件を見直す",
+    "saved": "保存しました。",
+    "granted": "条件を権利台帳に記録しました。",
+    "saveCard": "料金表を保存",
+    "cardSaved": "料金表を保存しました。"
+  },
+  "missing": {
+    "talent": "担当する声優は誰ですか。",
+    "title": "見積もりの前に依頼主に確認すること",
+    "intro": "料金は声の使われ方で決まります。次の項目が決まっていません。",
+    "client": "依頼主はどなたですか。",
+    "lines": "収録するセリフは何本ですか。",
+    "media": "どの媒体で使いますか。",
+    "term": "どれくらいの期間使いますか。",
+    "start": "いつから使いますか。",
+    "territory": "どの国で使いますか。",
+    "exclusive": "声優に独占を求めますか。",
+    "aiTraining": "この声をAIの学習に使う予定はありますか。",
+    "aiGeneration": "この声を合成して、新しいセリフを作る予定はありますか。",
+    "aiUse": "この声を合成した音声を、公開する作品に使いますか。",
+    "messageLabel": "依頼主に送る確認の文面",
+    "messageOpening": "ご依頼ありがとうございます。お見積もりの前に、次の点を教えてください。",
+    "messageClosing": "料金は、ここで合意した使い方に対するものです。AIの学習や音声の合成を含め、それ以外の使い方には、別途書面での同意が必要です。"
+  },
+  "quote": {
+    "title": "見積もり",
+    "session": "収録料",
+    "usage": "使用料",
+    "ai": "AI利用料",
+    "total": "合計",
+    "incomplete": "仮の見積もりです。未確認の項目が決まると変わります。",
+    "flatTitle": "セリフ数だけで計算すると {flat} です。",
+    "flatBody": "セリフ数だけの値付けでは、声をどこで、どれだけの期間使うかの分（{gap}）が料金に入りません。",
+    "historyTitle": "同じ媒体の過去の案件",
+    "historyBody": "記録済みの{count}件で、1セリフあたりの中央値は {median} です。この見積もりは1セリフあたり {current} です。",
+    "historyNone": "このスペースには、同じ媒体の記録済みの案件がまだありません。",
+    "job": "案件",
+    "perLine": "1セリフあたり"
+  },
+  "graph": {
+    "title": "Teamwork Graphから見つかったこと",
+    "conflictTitle": "この声優は、リンクされた案件でAIの利用を断っています",
+    "conflictBody": "{key} では「{stage}」を「許可しない」と記録しています。ここで許可する前に、改めて書面で同意を取ってください。",
+    "signalsTitle": "許可していない使い方を、依頼主が求めています",
+    "signalsBody": "次のコメントに、いまの条件に含まれない使い方が書かれています。条件と見積もりを直すか、含まれないことを返信してください。",
+    "workloadTitle": "声優の抱えている仕事",
+    "workloadBody": "{name} さんには、未完了の案件が{count}件割り当てられています。",
+    "linkedTitle": "リンクされた案件",
+    "linkedNone": "リンクされた案件はありません。",
+    "noRecord": "条件の記録なし",
+    "unavailable": "いまはTeamwork Graphのデータを取得できません：",
+    "openComment": "コメントを開く"
+  },
+  "signal": {
+    "tv": "テレビ・放送",
+    "radio": "ラジオ",
+    "ads": "広告",
+    "streaming": "動画配信",
+    "world": "全世界での使用",
+    "perpetual": "無期限の使用",
+    "aiTraining": "AIの学習",
+    "aiGeneration": "AIによる音声の合成"
+  },
+  "warning": {
+    "title": "確認してほしい条件",
+    "buyout": "無期限かつ全世界は、完全な買い取りです。声優がこの録音を二度とほかに使えないことを、料金に反映してください。",
+    "aiPerpetual": "期限のないAIへの同意です。声優があとで見直せるよう、期限を付けることを検討してください。",
+    "aiUseWithoutGeneration": "合成した音声の使用は許可していますが、合成そのものは許可していません。意図したとおりか確認してください。"
+  },
+  "ledger": {
+    "tabAll": "記録した条件",
+    "tabExpiring": "期限が近いもの",
+    "tabAi": "AIへの同意",
+    "tabCard": "料金表",
+    "empty": "まだ記録がありません。案件を開いて「合意した条件を記録」を押してください。",
+    "job": "案件",
+    "talent": "声優",
+    "client": "依頼主",
+    "media": "媒体",
+    "territory": "地域",
+    "ends": "期限",
+    "perpetual": "無期限",
+    "exclusive": "独占",
+    "total": "合計",
+    "daysLeft": "残り日数",
+    "expired": "期限切れ",
+    "expiringNone": "60日以内に期限を迎えるものはありません。",
+    "statGrants": "記録した案件",
+    "statPerpetual": "無期限の買い取り",
+    "statExpiring": "60日以内に期限",
+    "statAi": "AIの利用を許可した案件",
+    "drafts": "{count}件の案件に、未確認の項目が残っています。",
+    "unassigned": "未割り当て"
+  },
+  "card": {
+    "intro": "例の金額が入っています。事務所の料金に置き換えてください。保存できるのはJiraの管理者だけです。",
+    "currency": "通貨",
+    "sessionBase": "収録料（基本）",
+    "perLine": "1セリフあたりの料金",
+    "mediaWeight": "媒体ごとの使用料の係数（収録料に対する倍率）",
+    "termFactor": "期間の係数",
+    "territoryFactor": "地域の係数",
+    "exclusivityFactor": "独占の係数",
+    "aiWeight": "AI利用の段階ごとの係数（収録料に対する倍率）"
+  },
+  "aiShort": {
+    "training": "学習",
+    "generation": "合成",
+    "use": "作品での使用"
+  }
+}

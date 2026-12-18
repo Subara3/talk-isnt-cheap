@@ -1,0 +1,55 @@
+modules:
+  jira:globalPage:
+    - key: rights-ledger
+      resource: main-ui-kit/entry
+      resolver:
+        function: resolver
+      render: native
+      title:
+        i18n: app.ledgerTitle
+  jira:issuePanel:
+    - key: usage-panel
+      resource: main-ui-kit/entry-2
+      resolver:
+        function: resolver
+      render: native
+      title:
+        i18n: app.panelTitle
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: main-ui-kit
+    path: src/frontend/main-ui-kit
+    entry:
+      entry: jira-global-page.jsx
+      entry-2: jira-issue-panel.jsx
+permissions:
+  scopes:
+    # Forge Key-Value Storage for job records, the rate card and language preference.
+    - storage:app
+    # Read work items as the user (authorization checks, summary, assignee).
+    - read:jira-work
+    # Check whether the user is a Jira administrator before saving the rate card.
+    - read:jira-user
+    # Teamwork Graph: every object type a curated query starts from or returns.
+    - read:graph:issue:jira
+    - read:graph:issue-comment:jira
+    - read:graph:issue-status:jira
+    - read:graph:project:jira
+    - read:graph:user:atlassian
+translations:
+  resources:
+    - key: en-US
+      path: locales/en-US.json
+    - key: ja-JP
+      path: locales/ja-JP.json
+  fallback:
+    default: en-US
+app:
+  runtime:
+    name: nodejs26.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/d1ee23b7-7f82-4c07-80ea-d1f583fe91ed
