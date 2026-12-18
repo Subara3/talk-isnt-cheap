@@ -5,7 +5,9 @@
     "ledgerTitle": "Talk Isn't Cheap：権利台帳",
     "switchLanguage": "English",
     "loading": "読み込み中…",
-    "error": "エラーが発生しました"
+    "error": "エラーが発生しました",
+    "summaryTitle": "Talk Isn't Cheap",
+    "summaryLabel": "声の使用範囲とAIの同意"
   },
   "status": {
     "draft": "下書き",
@@ -23,7 +25,8 @@
     "aiHeading": "AIへの同意（段階ごとに確認）",
     "aiHelp": "実演家の団体やガイドラインは、段階ごとに事前の同意を取ることを求めています。",
     "talent": "声優",
-    "noTalent": "担当者がいません。この課題に声優を割り当ててください。"
+    "noTalent": "担当者がいません。この課題に声優を割り当ててください。",
+    "reconsent": "この案件について、声優から改めて書面で同意を得た"
   },
   "media": {
     "internal": "社内利用のみ",
@@ -112,7 +115,8 @@
     "linkedNone": "リンクされた案件はありません。",
     "noRecord": "条件の記録なし",
     "unavailable": "いまはTeamwork Graphのデータを取得できません：",
-    "openComment": "コメントを開く"
+    "openComment": "コメントを開く",
+    "reconfirmedTitle": "この案件では改めて同意を得ています"
   },
   "signal": {
     "tv": "テレビ・放送",
@@ -152,8 +156,10 @@
     "statPerpetual": "無期限の買い取り",
     "statExpiring": "60日以内に期限",
     "statAi": "AIの利用を許可した案件",
-    "drafts": "{count}件の案件に、未確認の項目が残っています。",
-    "unassigned": "未割り当て"
+    "drafts": "未確認の項目が残っている案件：{count}件",
+    "unassigned": "未割り当て",
+    "tabJql": "Jiraで検索",
+    "tabSamples": "サンプル案件"
   },
   "card": {
     "intro": "例の金額が入っています。事務所の料金に置き換えてください。保存できるのはJiraの管理者だけです。",
@@ -170,5 +176,38 @@
     "training": "学習",
     "generation": "合成",
     "use": "作品での使用"
+  },
+  "delivery": {
+    "readyTitle": "納品できます",
+    "ready": "使用条件は記録済みで、AIの同意の確認も済んでいます。",
+    "blockedTitle": "まだ納品できません",
+    "noTerms": "この案件の使用条件は、まだ保存されていません。",
+    "notRecorded": "使用条件が下書きのままです。納品の前に、合意した条件を記録してください。",
+    "consent": "リンクされた案件で、この声優はAIの利用を断っています。納品の前に、改めて書面で同意を取ってください。"
+  },
+  "jql": {
+    "intro": "各案件の条件は、Jiraで検索できる項目として保存されています。下のボタンはJiraの通常の検索を開くので、フィルターとして保存したり、ダッシュボードに置いたり、書き出したりできます。",
+    "aiAllowed": "AIの利用を一つでも許可した案件",
+    "consent": "改めてAIの同意が必要な案件",
+    "ending": "60日以内に使用期限が来る案件",
+    "perpetual": "無期限の買い切り",
+    "drafts": "条件が下書きのままの案件",
+    "fields": "使える項目：voiceStatus, voiceTalent, voiceClient, voiceMedia, voiceTerritory, voiceTerm, voiceExclusive, voiceAiTraining, voiceAiGeneration, voiceAiUse, voiceAiAllowed, voiceConsentCheck, voiceTotal, voiceStarts, voiceEnds"
+  },
+  "samples": {
+    "intro": "プロジェクトに、声の仕事のサンプル案件を8件追加します。リンク、依頼主のコメント、記録済みの条件も入るので、すべての機能を試せます。ふつうの課題なので、ほかの課題と同じように削除できます。",
+    "project": "プロジェクト",
+    "create": "サンプル案件を追加",
+    "creating": "サンプル案件を追加しています…",
+    "done": "追加しました：{keys}"
+  },
+  "summary": {
+    "conflicts": "リンク先でAIの利用を拒否：{keys}",
+    "openPanel": "条件の入力は、説明の上にある「アプリ」ボタンからTalk Isn't Cheapのパネルを開いて行います。"
+  },
+  "reminder": {
+    "intro": "毎日、使用期限まで30日を切った案件と、期限が過ぎた案件に、アプリがお知らせのコメントを1回ずつ書き込みます。",
+    "run": "今すぐお知らせを書き込む",
+    "done": "書き込んだお知らせ：{count}件"
   }
 }

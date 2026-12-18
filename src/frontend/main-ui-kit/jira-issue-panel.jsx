@@ -9,12 +9,15 @@
  *      respected, client comments that ask for unlicensed uses, the agency's
  *      own past prices for similar jobs, and the talent's current workload.
  * When everything is answered the terms can be recorded in the rights ledger.
+ * A delivery check at the top shows whether the job may be delivered; the
+ * same rule runs as a Jira workflow validator when an admin adds it.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import ForgeReconciler, {
   Box,
   Button,
   ButtonGroup,
+  Checkbox,
   DatePicker,
   DynamicTable,
   Heading,
@@ -60,6 +63,7 @@ import {
   talentWorkItems,
   numericIssueId,
 } from './lib/twg';
+import { consentCheck, deliveryBlocker } from './lib/property';
 import { LocaleRoot, fmt, formatMoney, missingKey, valueOf } from './lib/ui';
 
 const sectionStyle = xcss({ paddingBlock: 'space.100' });
@@ -98,7 +102,7 @@ function useGraphContext(context, talentId) {
 
       // The graph tells us which work items are related; our own records
       // (stored in Forge) tell us what terms were agreed on them.
-      const ids = [...linked, ...space].map(numericIssueId).filter(Boolean);
+      const ids = [...new Set([...linked, ...space].map(numericIssueId).filter(Boolean))];
       const jobs = ids.length ? await invoke('getJobsByIssueIds', { issueIds: ids }) : [];
       const byId = Object.fromEntries(jobs.map((j) => [String(j.issueId), j]));
       const linkedIds = new Set(linked.map(numericIssueId));
@@ -134,12 +138,14 @@ function Panel({ languageButton }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null); // { appearance, text }
+  const [assignee, setAssignee] = useState(null); // live from Jira
 
   // Load the stored job (if any) and the rate card.
   useEffect(() => {
     invoke('getJob')
-      .then(({ job: stored, rateCard: card }) => {
+      .then(({ job: stored, rateCard: card, assignee: current }) => {
         setJob(stored);
+        setAssignee(current || null);
         setRateCard(card);
         if (stored?.request) setRequest({ ...emptyRequest(), ...stored.request });
       })
@@ -147,7 +153,7 @@ function Panel({ languageButton }) {
       .finally(() => setLoading(false));
   }, []);
 
-  const graph = useGraphContext(context, job?.talentId || null);
+  const graph = useGraphContext(context, assignee?.accountId || job?.talentId || null);
 
   // Everything below is derived from the form, so it updates as the user types.
   const missing = useMemo(() => missingFields(request), [request]);
@@ -166,6 +172,11 @@ function Panel({ languageButton }) {
   if (!ready || loading || !context) return <Spinner />;
 
   const granted = job?.status === 'granted';
+  // Uses the saved terms (not the unsaved form), like the validator does.
+  const savedCheck = job
+    ? consentCheck(job.request, consentConflicts({ ...job.request, talentId: job.talentId }, graph.linkedGrants))
+    : 'ok';
+  const blocker = deliveryBlocker(job, savedCheck);
   const money = (n) => formatMoney(n, q?.currency || 'USD', locale);
   const set = (field) => (e) => setRequest((r) => ({ ...r, [field]: valueOf(e) }));
   const setAi = (stage) => (e) => setRequest((r) => ({ ...r, ai: { ...r.ai, [stage]: valueOf(e) } }));
@@ -228,6 +239,18 @@ function Panel({ languageButton }) {
       </Inline>
 
       {message && <SectionMessage appearance={message.appearance}>{<Text>{message.text}</Text>}</SectionMessage>}
+
+      {/* Delivery check: the same rule as the workflow validator. */}
+      {!graph.loading &&
+        (blocker ? (
+          <SectionMessage appearance="warning" title={t('delivery.blockedTitle')}>
+            <Text>{t(`delivery.${blocker}`)}</Text>
+          </SectionMessage>
+        ) : (
+          <SectionMessage appearance="success" title={t('delivery.readyTitle')}>
+            <Text>{t('delivery.ready')}</Text>
+          </SectionMessage>
+        ))}
 
       {/* 1. Usage terms */}
       <Box xcss={sectionStyle}>
@@ -298,6 +321,16 @@ function Panel({ languageButton }) {
               />
             </Stack>
           ))}
+
+          {conflicts.length > 0 && (
+            <Checkbox
+              name="reconsent"
+              label={t('field.reconsent')}
+              isChecked={request.reconsent === true}
+              onChange={() => setRequest((r) => ({ ...r, reconsent: !r.reconsent }))}
+              isDisabled={granted}
+            />
+          )}
 
           <ButtonGroup>
             {granted ? (
@@ -414,7 +447,11 @@ function Panel({ languageButton }) {
           <Stack space="space.150">
             {/* One message per linked job, listing every stage the talent refused there. */}
             {[...new Set(conflicts.map((c) => c.issueKey))].map((key) => (
-              <SectionMessage key={key} appearance="error" title={t('graph.conflictTitle')}>
+              <SectionMessage
+                key={key}
+                appearance={request.reconsent ? 'success' : 'error'}
+                title={t(request.reconsent ? 'graph.reconfirmedTitle' : 'graph.conflictTitle')}
+              >
                 <Text>
                   {fmt(t('graph.conflictBody'), {
                     key,
@@ -441,10 +478,10 @@ function Panel({ languageButton }) {
               </SectionMessage>
             )}
 
-            {job?.assigneeName && (
+            {assignee?.displayName && (
               <Text>
                 <Strong>{t('graph.workloadTitle')}: </Strong>
-                {fmt(t('graph.workloadBody'), { name: job.assigneeName, count: graph.openTalentJobs ?? 0 })}
+                {fmt(t('graph.workloadBody'), { name: assignee.displayName, count: graph.openTalentJobs ?? 0 })}
               </Text>
             )}
 

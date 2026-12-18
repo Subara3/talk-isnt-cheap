@@ -10,6 +10,8 @@ Talk Isn't Cheap is an Atlassian Forge app for Jira, made by Subara3. This page 
 - **The rate card** set by a Jira administrator.
 - **Each user's language choice**, stored with their Atlassian account ID.
 
+The app also writes into Jira on your site: a summary of each job's terms as an issue property (so Jira can search it and check it in workflows), comments that record agreed terms and remind about ending licences, and sample work items when an administrator asks for them.
+
 ## Where it is stored
 
 All data is stored in Atlassian Forge storage, inside Atlassian's infrastructure, for the Jira site where the app is installed. The app does not send any data outside Atlassian. It qualifies for Atlassian's "Runs on Atlassian" program, which means it has no egress.

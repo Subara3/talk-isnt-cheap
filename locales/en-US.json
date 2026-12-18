@@ -5,7 +5,9 @@
     "ledgerTitle": "Talk Isn't Cheap: rights ledger",
     "switchLanguage": "日本語",
     "loading": "Loading…",
-    "error": "Something went wrong"
+    "error": "Something went wrong",
+    "summaryTitle": "Talk Isn't Cheap",
+    "summaryLabel": "Voice usage & AI consent"
   },
   "status": {
     "draft": "Draft",
@@ -23,7 +25,8 @@
     "aiHeading": "AI consent (asked stage by stage)",
     "aiHelp": "Performer unions and guidelines ask for separate, prior consent for each stage.",
     "talent": "Talent",
-    "noTalent": "No assignee: assign the talent to this work item."
+    "noTalent": "No assignee: assign the talent to this work item.",
+    "reconsent": "New written consent was obtained from the talent for this job"
   },
   "media": {
     "internal": "Internal only",
@@ -112,7 +115,8 @@
     "linkedNone": "No linked jobs.",
     "noRecord": "no terms recorded",
     "unavailable": "Teamwork Graph data is not available right now:",
-    "openComment": "Open comment"
+    "openComment": "Open comment",
+    "reconfirmedTitle": "New consent confirmed for this job"
   },
   "signal": {
     "tv": "TV / broadcast",
@@ -152,8 +156,10 @@
     "statPerpetual": "Perpetual buyouts",
     "statExpiring": "Expiring in 60 days",
     "statAi": "Jobs with any AI use allowed",
-    "drafts": "{count} jobs still have open questions.",
-    "unassigned": "Unassigned"
+    "drafts": "Jobs with open questions: {count}",
+    "unassigned": "Unassigned",
+    "tabJql": "Search in Jira",
+    "tabSamples": "Sample jobs"
   },
   "card": {
     "intro": "Example rates are filled in. Replace them with your agency's own rates. Only Jira administrators can save changes.",
@@ -170,5 +176,38 @@
     "training": "Training",
     "generation": "Generation",
     "use": "Use in work"
+  },
+  "delivery": {
+    "readyTitle": "Ready to deliver",
+    "ready": "The usage terms are recorded and the AI consent check passed.",
+    "blockedTitle": "Not ready to deliver",
+    "noTerms": "No usage terms are saved for this job yet.",
+    "notRecorded": "The usage terms are still a draft. Record the agreed terms before delivery.",
+    "consent": "The talent refused AI use on a linked job. Confirm new written consent before delivery."
+  },
+  "jql": {
+    "intro": "Every job carries its terms as a searchable Jira field. These searches open the normal Jira search, so you can save them as filters, add them to dashboards or export them.",
+    "aiAllowed": "Jobs that allow any AI use",
+    "consent": "Jobs that need new AI consent",
+    "ending": "Licences ending in the next 60 days",
+    "perpetual": "Perpetual buyouts",
+    "drafts": "Jobs with terms still in draft",
+    "fields": "Fields: voiceStatus, voiceTalent, voiceClient, voiceMedia, voiceTerritory, voiceTerm, voiceExclusive, voiceAiTraining, voiceAiGeneration, voiceAiUse, voiceAiAllowed, voiceConsentCheck, voiceTotal, voiceStarts, voiceEnds."
+  },
+  "samples": {
+    "intro": "Add eight example voice jobs to a project, with links, client comments and recorded terms, to see every feature. They are ordinary work items and can be deleted like any other.",
+    "project": "Project",
+    "create": "Add sample jobs",
+    "creating": "Adding sample jobs…",
+    "done": "Added: {keys}"
+  },
+  "summary": {
+    "conflicts": "Refused AI use on linked job: {keys}",
+    "openPanel": "Edit the terms in the Talk Isn't Cheap panel (Apps button above the description)."
+  },
+  "reminder": {
+    "intro": "Every day the app posts a note on each job whose licence ends within 30 days or has ended, once per end date.",
+    "run": "Post reminders now",
+    "done": "Reminders posted: {count}"
   }
 }

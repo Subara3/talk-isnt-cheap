@@ -75,6 +75,9 @@ export const emptyRequest = () => ({
   territory: null,
   exclusive: null,
   ai: { training: 'unset', generation: 'unset', use: 'unset' },
+  // Set when the talent refused AI use on a linked job and the agency has
+  // since obtained new written consent for this job.
+  reconsent: false,
 });
 
 // ---------------------------------------------------------------------------
@@ -239,6 +242,9 @@ export function uncoveredSignals(req, comments) {
   const found = [];
   for (const c of comments || []) {
     const text = (c.content || '').replace(/\s+/g, ' ');
+    // Skip the app's own notes (record receipts, expiry reminders): they
+    // repeat the agreed terms and must not be flagged as client requests.
+    if (text.includes("[Talk Isn't Cheap]")) continue;
     for (const s of SIGNALS) {
       const m = text.match(s.re);
       if (m && !covered(req, s.needs)) {

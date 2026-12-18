@@ -121,3 +121,51 @@ test('rate card defaults are complete for every option', () => {
     assert.equal(typeof DEFAULT_RATE_CARD.mediaWeight[m], 'number');
   }
 });
+
+// ---------------------------------------------------------------------------
+// Issue property, consent check and delivery rule (shared with the validator)
+// ---------------------------------------------------------------------------
+import { consentCheck, deliveryBlocker, toProperty } from '../src/frontend/main-ui-kit/lib/property.js';
+
+test('consent check: ok, conflict, reconfirmed', () => {
+  const conflict = [{ issueKey: 'VO-1', stage: 'training' }];
+  assert.equal(consentCheck({ reconsent: false }, []), 'ok');
+  assert.equal(consentCheck({ reconsent: false }, conflict), 'conflict');
+  assert.equal(consentCheck({ reconsent: true }, conflict), 'reconfirmed');
+});
+
+test('delivery is blocked until terms are recorded and consent is settled', () => {
+  assert.equal(deliveryBlocker(null, 'ok'), 'noTerms');
+  assert.equal(deliveryBlocker({ status: 'draft' }, 'ok'), 'notRecorded');
+  assert.equal(deliveryBlocker({ status: 'granted' }, 'conflict'), 'consent');
+  assert.equal(deliveryBlocker({ status: 'granted' }, 'reconfirmed'), null);
+  assert.equal(deliveryBlocker({ status: 'granted' }, 'ok'), null);
+});
+
+test('issue property is flat and indexable', () => {
+  const record = {
+    status: 'granted',
+    endDate: '2027-10-01',
+    quote: { total: 1134, currency: 'USD' },
+    request: {
+      talent: 'Aoi Mori', client: 'Studio Kumo', media: ['game'], territory: 'world',
+      termMonths: 12, startDate: '2026-10-01', exclusive: false,
+      ai: { training: 'deny', generation: 'deny', use: 'allow' },
+    },
+  };
+  const p = toProperty(record, 'ok');
+  assert.equal(p.aiAllowed, 'yes');
+  assert.equal(p.term, '12m');
+  assert.equal(p.exclusive, 'no');
+  assert.equal(p.ends, '2027-10-01');
+  assert.equal(p.total, 1134);
+  const perpetual = toProperty({ ...record, endDate: null, request: { ...record.request, termMonths: 0 } }, 'ok');
+  assert.equal(perpetual.term, 'perpetual');
+  assert.equal('ends' in perpetual, false);
+});
+
+test('the app\'s own notes are not read as client requests', () => {
+  const req = { ...emptyRequest(), media: ['game'] };
+  const notes = [{ content: "[Talk Isn't Cheap] Usage terms recorded. Media: TV, advertising. AI training refused." }];
+  assert.equal(uncoveredSignals(req, notes).length, 0);
+});

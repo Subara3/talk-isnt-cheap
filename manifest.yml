@@ -16,21 +16,177 @@ modules:
       title:
         i18n: app.panelTitle
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  # Always-visible summary in the work item's right sidebar.
+  jira:issueContext:
+    - key: usage-summary
+      resource: main-ui-kit/entry-3
+      resolver:
+        function: resolver
+      render: native
+      title:
+        i18n: app.summaryTitle
+      label:
+        i18n: app.summaryLabel
+  # Blocks a workflow transition (e.g. to "Delivered") until the usage terms
+  # are recorded and any AI consent refused on a linked job is re-confirmed.
+  # Reads the issue property written by the app (see src/sync.js).
+  jira:workflowValidator:
+    - key: terms-recorded-validator
+      name: "Talk Isn't Cheap: usage terms recorded"
+      description: >-
+        Allows the transition only when the voice usage terms are recorded, and
+        new written consent is confirmed wherever the talent refused AI use on a
+        linked job.
+      expression: >-
+        issue.properties['talkIsntCheap'] == null
+        ? "Record the voice usage terms in the Talk Isn't Cheap panel before this step."
+        : issue.properties['talkIsntCheap'].status != 'granted'
+        ? "The voice usage terms are still a draft. Record the agreed terms before this step."
+        : issue.properties['talkIsntCheap'].consentCheck == 'conflict'
+        ? "The talent refused AI use on a linked job. Confirm new written consent in the Talk Isn't Cheap panel before this step."
+        : true
+      errorMessage: "Record the voice usage terms in the Talk Isn't Cheap panel before this step."
+  # Makes the issue property searchable in JQL, e.g.
+  #   voiceAiTraining = allow
+  #   voiceEnds <= endOfMonth("+1")
+  #   voiceConsentCheck = conflict
+  jira:entityProperty:
+    - key: voice-terms-index
+      entityType: issue
+      propertyKey: talkIsntCheap
+      values:
+        - path: status
+          type: string
+          searchAlias: voiceStatus
+        - path: talent
+          type: text
+          searchAlias: voiceTalent
+        - path: client
+          type: text
+          searchAlias: voiceClient
+        - path: media
+          type: string
+          searchAlias: voiceMedia
+        - path: territory
+          type: string
+          searchAlias: voiceTerritory
+        - path: term
+          type: string
+          searchAlias: voiceTerm
+        - path: exclusive
+          type: string
+          searchAlias: voiceExclusive
+        - path: aiTraining
+          type: string
+          searchAlias: voiceAiTraining
+        - path: aiGeneration
+          type: string
+          searchAlias: voiceAiGeneration
+        - path: aiUse
+          type: string
+          searchAlias: voiceAiUse
+        - path: aiAllowed
+          type: string
+          searchAlias: voiceAiAllowed
+        - path: consentCheck
+          type: string
+          searchAlias: voiceConsentCheck
+        - path: total
+          type: number
+          searchAlias: voiceTotal
+        - path: ends
+          type: date
+          searchAlias: voiceEnds
+        - path: starts
+          type: date
+          searchAlias: voiceStarts
+  # Daily reminder before a usage licence ends (see src/expiry.js).
+  scheduledTrigger:
+    - key: expiry-check
+      function: expiry
+      interval: day
+  # Rovo agent that answers "where is this voice used, and with which AI consent?"
+  rovo:agent:
+    - key: voice-rights-assistant
+      name: Voice rights assistant
+      description: Answers where a voice is licensed, until when, and with which AI consent, from the terms recorded in Talk Isn't Cheap.
+      prompt: resource:rovo-prompt;prompt.txt
+      conversationStarters:
+        - Where is Aoi Mori's voice used, and did she allow any AI use?
+        - Which usage licences end in the next 60 days?
+        - What terms were agreed on this work item?
+      actions:
+        - voice-usage-by-talent
+        - voice-job-terms
+        - voice-expiring
+  action:
+    - key: voice-usage-by-talent
+      name: Find where a talent's voice is used
+      function: rovo-usage
+      actionVerb: GET
+      description: >-
+        List every job recorded for a voice talent: client, media, territory,
+        licence dates, exclusivity, AI consent for training, synthetic voice
+        generation and use in the work, and the agreed total.
+      inputs:
+        talentName:
+          title: Talent name
+          type: string
+          required: true
+          description: Name of the voice talent, as written on the job, for example "Aoi Mori".
+    - key: voice-job-terms
+      name: Get the usage terms of a job
+      function: rovo-job
+      actionVerb: GET
+      description: >-
+        Get the recorded usage terms and AI consent of one job. Uses the work
+        item the user is viewing when no key is given.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: Jira work item key such as VO-12. Leave empty for the work item being viewed.
+    - key: voice-expiring
+      name: List licences that are ending
+      function: rovo-expiring
+      actionVerb: GET
+      description: List recorded usage licences that end within a number of days, or have already ended, soonest first.
+      inputs:
+        days:
+          title: Days ahead
+          type: integer
+          required: false
+          description: How many days ahead to look. Defaults to 60.
   function:
     - key: resolver
       handler: index.handler
+    - key: expiry
+      handler: index.expiryHandler
+    - key: rovo-usage
+      handler: index.rovoUsageByTalent
+    - key: rovo-job
+      handler: index.rovoJobTerms
+    - key: rovo-expiring
+      handler: index.rovoExpiring
 resources:
+  - key: rovo-prompt
+    path: src/rovo
   - key: main-ui-kit
     path: src/frontend/main-ui-kit
     entry:
       entry: jira-global-page.jsx
       entry-2: jira-issue-panel.jsx
+      entry-3: jira-issue-context.jsx
 permissions:
   scopes:
     # Forge Key-Value Storage for job records, the rate card and language preference.
     - storage:app
     # Read work items as the user (authorization checks, summary, assignee).
     - read:jira-work
+    # Write the app's issue property (JQL and workflow validator), post the
+    # app's notes, and create sample jobs when an administrator asks for them.
+    - write:jira-work
     # Check whether the user is a Jira administrator before saving the rate card.
     - read:jira-user
     # Teamwork Graph: every object type a curated query starts from or returns.

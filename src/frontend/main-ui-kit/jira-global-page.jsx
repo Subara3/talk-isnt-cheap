@@ -8,17 +8,21 @@
  *   - All recorded terms
  *   - Expiring soon (next 60 days, or already expired)
  *   - AI consent, stage by stage
+ *   - Search in Jira (saved JQL over the indexed issue property)
  *   - Rate card (example rates the agency replaces with its own)
+ *   - Sample jobs (administrators: fill a project with example jobs)
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import ForgeReconciler, {
   Box,
   Button,
+  Code,
   DynamicTable,
   Heading,
   Inline,
   Label,
   Link,
+  LinkButton,
   Lozenge,
   SectionMessage,
   Select,
@@ -36,7 +40,7 @@ import ForgeReconciler, {
   useTranslation,
   xcss,
 } from '@forge/react';
-import { invoke } from '@forge/bridge';
+import { invoke, requestJira } from '@forge/bridge';
 import { AI_STAGES, MEDIA, TERMS, TERRITORIES, daysUntil } from './lib/rights';
 import { LocaleRoot, fmt, formatMoney, valueOf } from './lib/ui';
 
@@ -144,14 +148,121 @@ function RateCard({ initial, onSaved, t }) {
   );
 }
 
+/** YYYY-MM-DD, `days` from today. */
+const dayFromToday = (days) => {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
+/**
+ * Ready-made searches over the "talkIsntCheap" issue property, which the app
+ * writes on every job and Jira indexes (see jira:entityProperty in the
+ * manifest). They open the normal Jira search, so results can be saved as
+ * filters, put on dashboards or exported.
+ */
+function JqlSearches({ t, siteUrl }) {
+  const searches = [
+    ['aiAllowed', 'voiceAiAllowed = yes ORDER BY voiceEnds ASC'],
+    ['consent', 'voiceConsentCheck = conflict'],
+    ['ending', `voiceStatus = granted AND voiceEnds <= "${dayFromToday(60)}" ORDER BY voiceEnds ASC`],
+    ['perpetual', 'voiceStatus = granted AND voiceTerm = perpetual'],
+    ['drafts', 'voiceStatus = draft ORDER BY updated DESC'],
+  ];
+  return (
+    <Stack space="space.200">
+      <Text>{t('jql.intro')}</Text>
+      {searches.map(([key, jql]) => (
+        <Stack key={key} space="space.050">
+          <Inline space="space.100" alignBlock="center">
+            <LinkButton href={`${siteUrl || ''}/issues/?jql=${encodeURIComponent(jql)}`}>{t(`jql.${key}`)}</LinkButton>
+          </Inline>
+          <Code>{jql}</Code>
+        </Stack>
+      ))}
+      <Text>{t('jql.fields')}</Text>
+    </Stack>
+  );
+}
+
+/** Administrators: post the expiry reminders now. */
+function ReminderButton({ t }) {
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try {
+      const n = await invoke('runExpiryCheck');
+      setMsg({ appearance: 'success', text: fmt(t('reminder.done'), { count: n }) });
+    } catch (e) {
+      setMsg({ appearance: 'error', text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Stack space="space.100">
+      {msg && <SectionMessage appearance={msg.appearance}><Text>{msg.text}</Text></SectionMessage>}
+      <Box>
+        <Button onClick={run} isDisabled={busy}>{t('reminder.run')}</Button>
+      </Box>
+    </Stack>
+  );
+}
+
+/** Administrators: create example jobs in a project of their choice. */
+function SampleJobs({ t, onCreated }) {
+  const [projects, setProjects] = useState(null);
+  const [project, setProject] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+
+  useEffect(() => {
+    requestJira('/rest/api/3/project/search?maxResults=50&orderBy=name')
+      .then((r) => r.json())
+      .then((b) => setProjects((b.values || []).map((p) => ({ label: `${p.name} (${p.key})`, value: p.key }))))
+      .catch(() => setProjects([]));
+  }, []);
+
+  const create = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const keys = await invoke('createSamples', { projectKey: project.value });
+      setMsg({ appearance: 'success', text: fmt(t('samples.done'), { keys: keys.join(', ') }) });
+      onCreated();
+    } catch (e) {
+      setMsg({ appearance: 'error', text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!projects) return <Spinner />;
+  return (
+    <Stack space="space.200">
+      <Text>{t('samples.intro')}</Text>
+      {msg && <SectionMessage appearance={msg.appearance}><Text>{msg.text}</Text></SectionMessage>}
+      <Label labelFor="sample-project">{t('samples.project')}</Label>
+      <Select id="sample-project" options={projects} value={project} onChange={setProject} />
+      <Box>
+        <Button appearance="primary" onClick={create} isDisabled={!project || busy}>
+          {t(busy ? 'samples.creating' : 'samples.create')}
+        </Button>
+      </Box>
+    </Stack>
+  );
+}
+
 function Ledger({ languageButton }) {
   const { ready, t, locale } = useTranslation();
   const context = useProductContext();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
 
+  const load = () => invoke('listJobs').then(setData).catch((e) => setError(e.message));
   useEffect(() => {
-    invoke('listJobs').then(setData).catch((e) => setError(e.message));
+    load();
   }, []);
 
   const derived = useMemo(() => {
@@ -268,7 +379,9 @@ function Ledger({ languageButton }) {
           <Tab>{t('ledger.tabAll')}</Tab>
           <Tab>{t('ledger.tabExpiring')}</Tab>
           <Tab>{t('ledger.tabAi')}</Tab>
+          <Tab>{t('ledger.tabJql')}</Tab>
           <Tab>{t('ledger.tabCard')}</Tab>
+          {data.isAdmin && <Tab>{t('ledger.tabSamples')}</Tab>}
         </TabList>
         <TabPanel>
           <Box xcss={xcss({ paddingTop: 'space.200', width: '100%' })}>
@@ -277,6 +390,9 @@ function Ledger({ languageButton }) {
         </TabPanel>
         <TabPanel>
           <Box xcss={xcss({ paddingTop: 'space.200', width: '100%' })}>
+            <Stack space="space.150">
+            <Text>{t('reminder.intro')}</Text>
+            {data.isAdmin && <ReminderButton t={t} />}
             <DynamicTable
               head={{
                 cells: [
@@ -290,6 +406,7 @@ function Ledger({ languageButton }) {
               rows={expiringRows}
               emptyView={<Text>{t('ledger.expiringNone')}</Text>}
             />
+            </Stack>
           </Box>
         </TabPanel>
         <TabPanel>
@@ -311,9 +428,21 @@ function Ledger({ languageButton }) {
         </TabPanel>
         <TabPanel>
           <Box xcss={xcss({ paddingTop: 'space.200', width: '100%' })}>
+            <JqlSearches t={t} siteUrl={context?.siteUrl} />
+          </Box>
+        </TabPanel>
+        <TabPanel>
+          <Box xcss={xcss({ paddingTop: 'space.200', width: '100%' })}>
             <RateCard initial={data.rateCard} onSaved={(rc) => setData((d) => ({ ...d, rateCard: rc }))} t={t} />
           </Box>
         </TabPanel>
+        {data.isAdmin && (
+          <TabPanel>
+            <Box xcss={xcss({ paddingTop: 'space.200', width: '100%' })}>
+              <SampleJobs t={t} onCreated={load} />
+            </Box>
+          </TabPanel>
+        )}
       </Tabs>
     </Stack>
   );
