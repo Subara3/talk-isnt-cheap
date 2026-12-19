@@ -82,6 +82,24 @@ async function visibleIssueIds(ids) {
   return visible;
 }
 
+/** Keep only the work item keys the caller can see. */
+export async function filterVisibleKeys(keys) {
+  const unique = [...new Set(keys)].filter((k) => /^[A-Z][A-Z0-9_]*-\d+$/.test(k));
+  const visible = [];
+  for (let i = 0; i < unique.length; i += 100) {
+    const chunk = unique.slice(i, i + 100);
+    const res = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ jql: `key in (${chunk.join(',')})`, fields: ['summary'], maxResults: 100 }),
+    });
+    if (!res.ok) continue; // treat failures as "not visible"
+    const body = await res.json();
+    for (const issue of body.issues || []) visible.push(issue.key);
+  }
+  return visible;
+}
+
 /** Keep only jobs whose work item the caller can see. */
 export async function filterVisible(jobs) {
   const visible = await visibleIssueIds(jobs.map((j) => j.issueId));

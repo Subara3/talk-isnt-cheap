@@ -201,12 +201,13 @@ function JqlSearches({ t, siteUrl }) {
  */
 function Policies({ t }) {
   const [list, setList] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [form, setForm] = useState({ name: '', ai: { training: 'ask', generation: 'ask', use: 'ask' }, note: '' });
   const [formKey, setFormKey] = useState(0); // redraws the uncontrolled text fields
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const load = () => invoke('listPolicies').then(setList).catch((e) => setMsg({ appearance: 'error', text: e.message }));
+  const load = () => invoke('listPolicies').then((r) => { setList(r.policies); setIsAdmin(r.isAdmin); }).catch((e) => setMsg({ appearance: 'error', text: e.message }));
   useEffect(() => {
     load();
   }, []);
@@ -236,6 +237,8 @@ function Policies({ t }) {
     try {
       await invoke('deletePolicy', { name });
       await load();
+    } catch (e) {
+      setMsg({ appearance: 'error', text: e.message });
     } finally {
       setBusy(false);
     }
@@ -271,7 +274,7 @@ function Policies({ t }) {
                 content: (
                   <Inline space="space.050">
                     <Button onClick={() => edit(p)} isDisabled={busy}>{t('policy.edit')}</Button>
-                    <Button appearance="subtle" onClick={() => remove(p.name)} isDisabled={busy}>{t('policy.delete')}</Button>
+                    {isAdmin && <Button appearance="subtle" onClick={() => remove(p.name)} isDisabled={busy}>{t('policy.delete')}</Button>}
                   </Inline>
                 ),
               },

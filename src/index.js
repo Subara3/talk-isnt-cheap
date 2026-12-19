@@ -28,6 +28,7 @@ import {
   fetchIssueAsUser,
   isJiraAdmin,
   filterVisible,
+  filterVisibleKeys,
   allJobs,
   cleanRequest,
   buildRecord,
@@ -93,9 +94,12 @@ resolver.define('getSummary', async ({ context }) => {
   const job = await getJob(issueId);
   if (!job) return { job: null, blocker: 'noTerms', conflicts: [] };
   const checks = await checksFor(job);
+  // Linked jobs are read as the app; hide the keys the user cannot see.
+  const linkedKeys = checks.conflicts.filter((c) => c.issueKey).map((c) => c.issueKey);
+  const visible = new Set((await filterVisibleKeys(linkedKeys)));
   return {
     job,
-    conflicts: checks.conflicts,
+    conflicts: checks.conflicts.map((c) => (c.issueKey && !visible.has(c.issueKey) ? { ...c, issueKey: null } : c)),
     clashes: checks.clashes.length,
     blocker: deliveryBlocker(job, checks.check, checks.exCheck),
   };
@@ -210,7 +214,7 @@ resolver.define('saveRateCard', async ({ payload }) => {
 });
 
 /** Talents' standing AI policies, for the ledger page. */
-resolver.define('listPolicies', async () => allPolicies());
+resolver.define('listPolicies', async () => ({ policies: await allPolicies(), isAdmin: await isJiraAdmin() }));
 
 /**
  * Save a talent's standing AI policy, then re-check every job of that talent
@@ -223,7 +227,9 @@ resolver.define('savePolicy', async ({ payload, context }) => {
 });
 
 resolver.define('deletePolicy', async ({ payload }) => {
-  await deletePolicy(payload.name);
+  // Removing a talent's refusal can unblock deliveries, so only administrators may do it.
+  if (!(await isJiraAdmin())) throw new Error('Only Jira administrators can delete a talent policy.');
+  await deletePolicy(String(payload?.name || ''));
   await syncTalent(payload.name);
   return true;
 });

@@ -9,7 +9,9 @@
  * Runs without a user, so it only reads the app's own records and writes the
  * app's own notes.
  */
-import { allJobs, putJob } from './store';
+import api, { route } from '@forge/api';
+import { kvs } from '@forge/kvs';
+import { allJobs, putJob, JOB_PREFIX } from './store';
 import { addNote } from './sync';
 import { daysUntil } from './frontend/main-ui-kit/lib/rights';
 import { takedownState } from './frontend/main-ui-kit/lib/extras';
@@ -25,7 +27,7 @@ const REMIND_DAYS = 30;
  */
 export async function run() {
   const today = new Date().toISOString().slice(0, 10);
-  const jobs = await allJobs();
+  const jobs = await dropDeleted(await allJobs());
   let reminded = 0;
 
   for (const job of jobs) {
@@ -59,4 +61,23 @@ export async function run() {
 
   console.log(`Expiry check: ${jobs.length} jobs, ${reminded} reminders posted.`);
   return reminded;
+}
+
+/**
+ * Forget records whose work item was deleted (or whose project was moved to
+ * the trash), so they no longer count as exclusive licences or refusals.
+ * Only a 404 removes a record: any other error keeps it.
+ */
+async function dropDeleted(jobs) {
+  const kept = [];
+  for (const job of jobs) {
+    const res = await api.asApp().requestJira(route`/rest/api/3/issue/${job.issueId}?fields=summary`);
+    if (res.status === 404) {
+      await kvs.delete(`${JOB_PREFIX}${job.issueId}`);
+      console.log(`Removed the record of deleted work item ${job.issueKey}.`);
+    } else {
+      kept.push(job);
+    }
+  }
+  return kept;
 }

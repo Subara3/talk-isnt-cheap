@@ -2,3 +2,4 @@ node_modules/
 .idea/
 
 /.forge/
+security-audit-artifacts/
