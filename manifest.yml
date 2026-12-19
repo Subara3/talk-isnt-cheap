@@ -7,6 +7,7 @@ modules:
       render: native
       title:
         i18n: app.ledgerTitle
+      icon: resource:icons;mic.svg
   jira:issuePanel:
     - key: usage-panel
       resource: main-ui-kit/entry-2
@@ -15,7 +16,7 @@ modules:
       render: native
       title:
         i18n: app.panelTitle
-      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      icon: resource:icons;mic.svg
   # Always-visible summary in the work item's right sidebar.
   jira:issueContext:
     - key: usage-summary
@@ -120,6 +121,8 @@ modules:
     - key: expiry
       handler: index.expiryHandler
 resources:
+  - key: icons
+    path: static/icons
   - key: main-ui-kit
     path: src/frontend/main-ui-kit
     entry:

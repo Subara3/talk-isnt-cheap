@@ -353,7 +353,14 @@ function SampleJobs({ t, onCreated }) {
     setBusy(true);
     setMsg(null);
     try {
-      const keys = await invoke('createSamples', { projectKey: project.value, teamProjectKey: team?.value || null });
+      // The backend works in steps of a few seconds; call it until it is done.
+      const keys = [];
+      for (let step = 0; step < 30; step += 1) {
+        const r = await invoke('createSamples', { projectKey: project.value, teamProjectKey: team?.value || null });
+        keys.push(...r.added);
+        setMsg({ appearance: 'information', text: fmt(t('samples.progress'), { count: keys.length }) });
+        if (r.done) break;
+      }
       setMsg({
         appearance: 'success',
         text: keys.length ? fmt(t('samples.done'), { keys: keys.join(', ') }) : t('samples.none'),

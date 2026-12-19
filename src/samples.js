@@ -15,7 +15,7 @@
  * so Jira's own permission checks apply.
  */
 import api, { route } from '@forge/api';
-import { getRateCard, putJob, buildRecord, cleanRequest, savePolicy } from './store';
+import { getRateCard, getJob, putJob, buildRecord, cleanRequest, savePolicy } from './store';
 import { syncJobAndLinked, syncTalent, addNote, receiptLines } from './sync';
 
 /** YYYY-MM-DD for today plus `days` (negative = in the past). */
@@ -165,6 +165,19 @@ const POLICIES = [
   { name: 'Mika Sato', ai: { training: 'deny', generation: 'ask', use: 'ask' }, note: '' },
 ];
 
+/** Record a sample's terms on its work item, as the administrator. */
+async function saveSampleRecord(s, issueId, rateCard, accountId) {
+  const res = await api.asUser().requestJira(route`/rest/api/3/issue/${issueId}?fields=summary,assignee,project`);
+  const issue = await res.json();
+  const record = buildRecord(issue, cleanRequest(s.request), rateCard, { grant: s.grant, previous: null, accountId });
+  await putJob(record);
+  await syncJobAndLinked(record);
+  if (s.grant) await addNote(record.issueId, receiptLines(record));
+}
+
+/** Time spent in one call before handing back to the browser (the limit is 25 s). */
+const BUDGET_MS = 12000;
+
 /** Work items already in the project, by summary, so samples are not duplicated. */
 async function existingSummaries(projectKey) {
   const res = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
@@ -210,9 +223,16 @@ async function jira(path, body) {
  * Create the sample jobs in a project.
  * @param {string} projectKey
  * @param {string} accountId the administrator, assigned to every sample job
- * @returns {Promise<string[]>} the created work item keys
+ * @returns {Promise<{added: string[], done: boolean}>} the keys created in this call, and
+ *   whether every sample now exists (if not, call again)
  */
 export async function createSamples(projectKey, accountId, teamProjectKey) {
+  // A resolver call must finish within 25 seconds, and creating every sample
+  // takes longer on a new site. Stop after BUDGET_MS and let the caller run
+  // again: samples that already exist are skipped, so it continues where it
+  // stopped.
+  const started = Date.now();
+  const outOfTime = () => Date.now() - started > BUDGET_MS;
   const typeId = await pickIssueType(projectKey);
   const rateCard = await getRateCard();
   const existing = await existingSummaries(projectKey);
@@ -225,8 +245,15 @@ export async function createSamples(projectKey, accountId, teamProjectKey) {
   for (const s of SAMPLES) {
     if (existing[s.summary]) {
       created[s.ref] = existing[s.summary]; // already there: keep it for links
+      // An earlier call may have stopped after creating the work item but
+      // before saving its terms: save them now.
+      if (!(await getJob(existing[s.summary].id))) {
+        if (outOfTime()) return { added, done: false };
+        await saveSampleRecord(s, existing[s.summary].id, rateCard, accountId);
+      }
       continue;
     }
+    if (outOfTime()) return { added, done: false };
     const fields = {
       project: { key: projectKey },
       issuetype: { id: typeId },
@@ -254,13 +281,7 @@ export async function createSamples(projectKey, accountId, teamProjectKey) {
       await jira(route`/rest/api/3/issue/${made.key}/comment`, { body: adf(c) });
     }
 
-    // Read the work item back (as the administrator) to build the record.
-    const res = await api.asUser().requestJira(route`/rest/api/3/issue/${made.id}?fields=summary,assignee,project`);
-    const issue = await res.json();
-    const record = buildRecord(issue, cleanRequest(s.request), rateCard, { grant: s.grant, previous: null, accountId });
-    await putJob(record);
-    await syncJobAndLinked(record);
-    if (s.grant) await addNote(record.issueId, receiptLines(record));
+    await saveSampleRecord(s, made.id, rateCard, accountId);
   }
 
   // The client's other teams reusing the onboarding narration.
@@ -273,6 +294,7 @@ export async function createSamples(projectKey, accountId, teamProjectKey) {
       continue;
     }
     if (!created[w.linkTo]) continue;
+    if (outOfTime()) return { added, done: false };
     const made = await jira(route`/rest/api/3/issue`, {
       fields: { project: { key: teamKey }, issuetype: { id: teamType }, summary: w.summary, description: adf(w.description) },
     });
@@ -289,5 +311,5 @@ export async function createSamples(projectKey, accountId, teamProjectKey) {
   // existed are checked against it too.
   for (const p of POLICIES) await syncTalent(p.name);
 
-  return added;
+  return { added, done: true };
 }

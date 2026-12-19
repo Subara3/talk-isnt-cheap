@@ -114,9 +114,12 @@
     "linkedTitle": "Linked jobs",
     "linkedNone": "No linked jobs.",
     "noRecord": "no terms recorded",
-    "unavailable": "Teamwork Graph data is not available right now:",
+    "unavailable": "The rest of the panel works. Linked jobs also come from Jira's own issue links. Details:",
     "openComment": "Open comment",
-    "reconfirmedTitle": "New consent confirmed for this job"
+    "reconfirmedTitle": "New consent confirmed for this job",
+    "unavailableTitle": "Some Teamwork Graph data could not be read",
+    "notReadyTitle": "Teamwork Graph is not available for this organization yet",
+    "notReadyBody": "Teamwork Graph answered that this organization cannot be queried yet. We have seen this on a newly created site; on our site the same queries work. Everything else in the panel works, and linked jobs still come from Jira's own issue links. Check that an organization admin approved the app's Teamwork Graph permissions (Atlassian Administration → Connected apps → Talk Isn't Cheap → Authorization), then try again later. Details:"
   },
   "signal": {
     "tv": "TV / broadcast",
@@ -210,7 +213,8 @@
     "done": "Added: {keys}",
     "none": "Every sample job is already in this project. The talent AI policies were saved.",
     "teamProject": "Other team's space (optional)",
-    "teamHelp": "The client's marketing team reuses the onboarding narration in its own work. Choose a second project to put that work in a different space, as in a real company; leave it empty to use the same project."
+    "teamHelp": "The client's marketing team reuses the onboarding narration in its own work. Choose a second project to put that work in a different space, as in a real company; leave it empty to use the same project.",
+    "progress": "Adding samples… {count} work items so far."
   },
   "summary": {
     "conflicts": "Refused AI use on linked job: {keys}",

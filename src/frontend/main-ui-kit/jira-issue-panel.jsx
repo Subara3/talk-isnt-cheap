@@ -897,8 +897,13 @@ function Panel({ languageButton }) {
             )}
 
             {graph.errors.length > 0 && (
-              <SectionMessage appearance="information">
-                <Text>{t('graph.unavailable')}</Text>
+              <SectionMessage
+                appearance="information"
+                title={t(graph.errors.some((e) => /not permitted to query this organization/i.test(e)) ? 'graph.notReadyTitle' : 'graph.unavailableTitle')}
+              >
+                <Text>
+                  {t(graph.errors.some((e) => /not permitted to query this organization/i.test(e)) ? 'graph.notReadyBody' : 'graph.unavailable')}
+                </Text>
                 <List type="unordered">
                   {graph.errors.map((e) => (
                     <ListItem key={e}>{e}</ListItem>
