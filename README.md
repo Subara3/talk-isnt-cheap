@@ -64,6 +64,7 @@ The interface is in English and Japanese, with a switch on every screen.
 ## Setup
 
 1. Install the app on a Jira Cloud site with the installation link. An organization admin must approve the install because the app reads Teamwork Graph.
+   Install the app on both Jira and Confluence on the same site. Teamwork Graph queries from the app work only when the app is also installed on Confluence. Free plans are enough. Without Confluence, the panel reads the same context from Jira's issue links, comments and history instead.
 2. Open **Apps → Talk Isn't Cheap: rights ledger**. To try everything quickly, open the **Sample jobs** tab, choose a project and click **Add sample jobs**. It creates ten jobs with links, client comments and recorded terms, and three talents' AI policies.
 3. Check the **Rate card** tab. Example rates are filled in; replace them with your own.
 4. Open a job, click the **Apps** button next to the title and choose **Talk Isn't Cheap: usage & AI consent**. In the sample data:
@@ -93,6 +94,7 @@ npm test            # unit tests for pricing and consent rules
 forge lint
 forge deploy -e development
 forge install --site <your-site>.atlassian.net --product jira -e development
+forge install --site <your-site>.atlassian.net --product confluence -e development
 ```
 
 The pricing and consent rules are plain functions in `src/frontend/main-ui-kit/lib/rights.js` and `lib/extras.js`, shared by the panel, the ledger and the backend.
