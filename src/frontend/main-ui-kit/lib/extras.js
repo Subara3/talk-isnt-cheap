@@ -350,6 +350,68 @@ export function licenceText(record, lang, money) {
   ].join('\n');
 }
 
+/** Escape text for Confluence storage format (XHTML). */
+const esc = (v) =>
+  String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+/** History actions as words, for the Confluence page (same as the panel's English labels). */
+const HISTORY_EN = {"saved": "Draft saved", "granted": "Terms recorded", "reopened": "Terms reopened", "renewed": "Reopened for a renewal", "takedown": "Take-down confirmed", "withdrawn": "The talent withdrew AI consent", "withdrawalDone": "Client confirmed the AI use stopped"};
+
+/** Page title for a job's licence page in Confluence. */
+export function licencePageTitle(record) {
+  const r = record?.request || {};
+  return `Voice licence ${record?.issueKey || ''}: ${r.client || '—'} / ${r.talent || '—'}`.slice(0, 250);
+}
+
+/**
+ * The licence as a Confluence page (storage format), in English then in
+ * Japanese, built only from the recorded terms. `history` rows come from
+ * the job record so the page also shows when the terms were agreed or changed.
+ */
+export function licencePageBody(record, money, issueUrl) {
+  const section = (lang) => {
+    const x = TEXT[lang] || TEXT.en;
+    const r = record.request || {};
+    const term =
+      r.termMonths === 0
+        ? `${x.perpetual} ${r.startDate}${lang === 'ja' ? '）' : ''}`
+        : `${r.startDate} ${x.to} ${record.endDate || '—'}`;
+    const rows = [
+      [x.job, `<a href="${esc(issueUrl)}">${esc(record.issueKey)}</a> ${esc(record.summary || '')}`],
+      [x.talent, esc(r.talent || '—')],
+      [x.client, esc(r.client || '—')],
+      [x.lines, esc(r.lines || 0)],
+      [x.media, esc((r.media || []).map((m) => x.media_[m] || m).join(', '))],
+      [x.territory, esc(x.territory_[r.territory] || '—')],
+      [x.term, esc(term)],
+      [x.exclusive, esc(r.exclusive ? x.yes : x.no)],
+      ...AI_STAGES.map((s) => [`${x.ai}: ${x.stage_[s]}`, esc(x.answer_[r.ai?.[s] || 'unset'])]),
+      [x.fee, esc(money(record.quote?.total || 0, record.quote?.currency || 'USD', lang))],
+    ];
+    return [
+      `<h2>${esc(x.title)}</h2>`,
+      '<table><tbody>',
+      ...rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${v}</td></tr>`),
+      '</tbody></table>',
+      `<p>${esc(x.notIncluded)}</p>`,
+    ].join('');
+  };
+  const history = historyOf(record)
+    .slice(-10)
+    .map((h) => `<li>${esc((h.at || '').slice(0, 10))}: ${esc(HISTORY_EN[h.action] || h.action)}</li>`)
+    .join('');
+  return [
+    section('en'),
+    section('ja'),
+    history ? `<h3>History / 履歴</h3><ul>${history}</ul>` : '',
+    '<p><em>Published from Talk Isn\'t Cheap. The Jira work item is the record; publish again after the terms change.</em></p>',
+  ].join('');
+}
+
 // ---------------------------------------------------------------------------
 // F. Example rates per currency
 // ---------------------------------------------------------------------------
@@ -532,6 +594,17 @@ export function termChanges(before, after) {
  * @param {object[]} history existing entries (oldest first)
  * @param {{action:string, at:string, by:string|null, changes?:object[]}} entry
  */
+/**
+ * The history of a record, with the first "terms recorded" entry added for
+ * records saved before the history existed (they only have grantedAt).
+ */
+export function historyOf(record) {
+  const list = record?.history || [];
+  if (!record?.grantedAt || list.some((h) => h.action === 'granted')) return list;
+  if (list.length && (list[0].at || '') < record.grantedAt) return list;
+  return [{ action: 'granted', at: record.grantedAt, by: record.updatedBy || null, changes: [] }, ...list];
+}
+
 export function addHistory(history, entry) {
   const next = [...(history || []), { changes: [], ...entry }];
   return next.slice(-HISTORY_LIMIT);

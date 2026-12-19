@@ -29,6 +29,7 @@ Built on Atlassian Forge for Codegeist 2026 (Apps for Specialized Industries).
 - **Delivery check**: "Ready to deliver" only when the terms are recorded, refused AI consent has been re-confirmed, and no exclusive licence is broken.
 - **Receipt**: recording the terms posts a summary comment on the work item, so the agreement is part of the job's history.
 - **Licence confirmation**: the recorded terms as a ready-to-send licence confirmation, in English and in Japanese.
+- **Licence page in Confluence**: one click publishes the same licence (English and Japanese, with the history of the terms) as a page in a Confluence team space you pick, and links it from the work item. Personal spaces are not offered. Publishing again updates the same page; it runs as you, so you need permission to add pages in that space.
 - **After the licence ends**: a recording often stays online after its licence ends (a website, a video channel, a pinned post, an overseas branch's material). Once the end date passes, the job stays open until someone records that the client took the recording down, or reopens the terms for a renewal.
 
 **On a Confluence page (macro)**: scripts, contracts and campaign briefs live in Confluence. Insert "Talk Isn't Cheap: usage rights" on the page and enter the job's work item key. The page shows what the recording is licensed for, until when, the AI consent and whether the job is ready to deliver. The terms are read live from the same records, and only for people who can open the work item in Jira.

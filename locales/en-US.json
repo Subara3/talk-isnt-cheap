@@ -288,7 +288,21 @@
     "title": "Licence confirmation for the client",
     "intro": "Built from the recorded terms. Copy it into your email or contract so the client has the same terms as the ledger.",
     "english": "English",
-    "japanese": "Japanese"
+    "japanese": "Japanese",
+    "page": {
+      "title": "Publish it as a Confluence page",
+      "intro": "Puts the same terms, in English and Japanese, on a page in a team space and links the page from this work item, so the client and every team see one version of the terms. Publish again after the terms change; the same page is updated.",
+      "current": "Published:",
+      "choose": "Choose a Confluence space",
+      "space": "Confluence space",
+      "publish": "Publish the licence page",
+      "update": "Update the licence page",
+      "created": "Licence page published",
+      "updated": "Licence page updated",
+      "linked": "The page is linked from this work item and shows under \"Pages about this work\".",
+      "noConfluence": "Confluence is not available on this site, or the app is not installed in Confluence.",
+      "noSpaces": "There is no team space you can see in Confluence."
+    }
   },
   "trail": {
     "title": "Where this recording went",
@@ -367,7 +381,8 @@
       "renewed": "Reopened for a renewal",
       "takedown": "Take-down confirmed",
       "withdrawn": "The talent withdrew AI consent",
-      "withdrawalDone": "Client confirmed the AI use stopped"
+      "withdrawalDone": "Client confirmed the AI use stopped",
+      "licencePublished": "Licence page published"
     },
     "field": {
       "talent": "Talent",

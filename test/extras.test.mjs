@@ -227,3 +227,34 @@ test('withdrawal: finds the jobs that still allow a withdrawn stage', async () =
   assert.deepEqual(t.map((x) => [x.job.issueId, x.stages]), [['1', ['training']]]);
   assert.deepEqual(applyWithdrawal({ ai: { training: 'allow', use: 'allow' } }, ['training']).ai, { training: 'deny', use: 'allow' });
 });
+
+test('licence page: escapes the terms and includes both languages', async () => {
+  const { licencePageTitle, licencePageBody } = await import('../src/frontend/main-ui-kit/lib/extras.js');
+  const job = {
+    issueKey: 'VA-10',
+    summary: 'Onboarding <narration>',
+    endDate: '2027-11-29',
+    quote: { total: 1752, currency: 'USD' },
+    history: [{ action: 'granted', at: '2026-12-19T04:32:00Z' }],
+    request: { talent: 'Aoi Mori', client: 'Northwind & Co', lines: 40, media: ['internal'], territory: 'country', termMonths: 12, startDate: '2026-11-29', exclusive: false, ai: { training: 'deny' } },
+  };
+  assert.equal(licencePageTitle(job), 'Voice licence VA-10: Northwind & Co / Aoi Mori');
+  const html = licencePageBody(job, (n, c) => `${c} ${n}`, 'https://x.atlassian.net/browse/VA-10');
+  assert.match(html, /Northwind &amp; Co/);
+  assert.match(html, /Onboarding &lt;narration&gt;/);
+  assert.match(html, /USD 1752/);
+  assert.match(html, /音声の使用許諾の確認書/);
+  assert.match(html, /2026-12-19: Terms recorded/);
+  assert.doesNotMatch(html, /<narration>/);
+  const old = licencePageBody({ ...job, history: undefined, grantedAt: '2026-11-29T01:00:00Z' }, (n, c) => `${c} ${n}`, 'u');
+  assert.match(old, /2026-11-29: Terms recorded/);
+});
+
+test('historyOf adds the first entry for records saved before the history', async () => {
+  const { historyOf } = await import('../src/frontend/main-ui-kit/lib/extras.js');
+  const r = { grantedAt: '2026-11-29T01:00:00Z', history: [{ action: 'licencePublished', at: '2026-12-19T10:00:00Z' }] };
+  assert.deepEqual(historyOf(r).map((h) => h.action), ['granted', 'licencePublished']);
+  const n = { grantedAt: '2026-12-01T00:00:00Z', history: [{ action: 'granted', at: '2026-12-01T00:00:00Z' }] };
+  assert.equal(historyOf(n).length, 1);
+  assert.deepEqual(historyOf({}), []);
+});

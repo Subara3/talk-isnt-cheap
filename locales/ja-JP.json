@@ -288,7 +288,21 @@
     "title": "依頼主に渡す使用許諾の確認書",
     "intro": "記録した条件から作っています。メールや契約書に貼り付ければ、依頼主と台帳で同じ条件を持てます。",
     "english": "英語",
-    "japanese": "日本語"
+    "japanese": "日本語",
+    "page": {
+      "title": "Confluenceのページとして公開する",
+      "intro": "同じ条件を英語と日本語でチームスペースのページに載せ、この課題からリンクします。依頼主もほかのチームも、同じ条件を見られます。条件が変わったらもう一度押すと、同じページが更新されます。",
+      "current": "公開済み：",
+      "choose": "Confluenceのスペースを選ぶ",
+      "space": "Confluenceのスペース",
+      "publish": "許諾のページを公開",
+      "update": "許諾のページを更新",
+      "created": "許諾のページを公開しました",
+      "updated": "許諾のページを更新しました",
+      "linked": "このページは課題からリンクされ、「この仕事に関するページ」に表示されます。",
+      "noConfluence": "このサイトではConfluenceが使えないか、アプリがConfluenceに入っていません。",
+      "noSpaces": "見られるチームスペースがConfluenceにありません。"
+    }
   },
   "trail": {
     "title": "この録音の行き先",
@@ -367,7 +381,8 @@
       "renewed": "更新のため開き直し",
       "takedown": "取り下げを確認",
       "withdrawn": "声優がAIへの同意を撤回",
-      "withdrawalDone": "依頼主がAI利用の停止を確認"
+      "withdrawalDone": "依頼主がAI利用の停止を確認",
+      "licencePublished": "許諾のページを公開"
     },
     "field": {
       "talent": "声優",

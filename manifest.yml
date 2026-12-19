@@ -295,6 +295,11 @@ permissions:
     - read:graph:user:atlassian
     - read:graph:team:atlassian
     - read:graph:issue-remote-link:jira
+    # Publish the licence as a Confluence page in a team space the user picks
+    # (as the user), and find that space and the page's current version.
+    - read:space:confluence
+    - read:page:confluence
+    - write:page:confluence
 translations:
   resources:
     - key: en-US

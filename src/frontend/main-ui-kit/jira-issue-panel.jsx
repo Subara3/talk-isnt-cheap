@@ -89,6 +89,7 @@ import {
   renewalLetter,
   exclusivityClashes,
   licenceText,
+  historyOf,
 } from './lib/extras';
 import { LocaleRoot, fmt, formatMoney, missingKey, valueOf } from './lib/ui';
 
@@ -259,6 +260,9 @@ function Panel({ languageButton }) {
   const [grants, setGrants] = useState([]); // recorded jobs the user can see
   const [checks, setChecks] = useState(null); // saved checks, as the validator sees them
   const [asked, setAsked] = useState(false); // handlers asked to delete their copies
+  const [spaces, setSpaces] = useState(null); // Confluence spaces for the licence page
+  const [spaceKey, setSpaceKey] = useState(null);
+  const [published, setPublished] = useState(null); // last publish result
 
   // Load the stored job (if any), the rate card, policies and recorded jobs.
   const load = () =>
@@ -341,11 +345,7 @@ function Panel({ languageButton }) {
   const today = new Date().toISOString().slice(0, 10);
   const afterEnd = takedownState(job, today);
   // Records saved before the history existed still show when they were recorded.
-  const termHistory = job?.history?.length
-    ? job.history
-    : job?.grantedAt
-      ? [{ action: 'granted', at: job.grantedAt, by: job.updatedBy || null, changes: [] }]
-      : [];
+  const termHistory = job ? historyOf(job) : [];
   const money = (n) => formatMoney(n, q?.currency || 'USD', locale);
   const set = (field) => (e) => setRequest((r) => ({ ...r, [field]: valueOf(e) }));
   const setAi = (stage) => (e) => setRequest((r) => ({ ...r, ai: { ...r.ai, [stage]: valueOf(e) } }));
@@ -389,6 +389,30 @@ function Panel({ languageButton }) {
         t('withdrawal.messageAsk'),
       ].join('\n')
     : '';
+  const loadSpaces = async () => {
+    try {
+      const r = await invoke('listLicenceSpaces');
+      setSpaces(r);
+      const keep = job?.licencePage?.spaceKey;
+      setSpaceKey(keep && r.spaces?.some((x) => x.key === keep) ? keep : r.spaces?.[0]?.key || null);
+    } catch (e) {
+      setSpaces({ available: false });
+    }
+  };
+
+  const publishLicence = async () => {
+    setSaving(true);
+    try {
+      const r = await invoke('publishLicencePage', { spaceKey });
+      setPublished(r);
+      await load();
+    } catch (e) {
+      setMessage({ appearance: 'error', text: e.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const confirmWithdrawal = async () => {
     setSaving(true);
     try {
@@ -830,6 +854,49 @@ function Panel({ languageButton }) {
           <TextArea id="licence-en" value={licenceText(job, 'en', (n, c) => formatMoney(n, c, 'en-US'))} isReadOnly resize="auto" minimumRows={18} />
           <Label labelFor="licence-ja">{t('licence.japanese')}</Label>
           <TextArea id="licence-ja" value={licenceText(job, 'ja', (n, c) => formatMoney(n, c, 'ja-JP'))} isReadOnly resize="auto" minimumRows={18} />
+          <Heading size="xsmall">{t('licence.page.title')}</Heading>
+          <Text>{t('licence.page.intro')}</Text>
+          {job.licencePage && (
+            <Text>
+              {t('licence.page.current')}{' '}
+              <Link href={job.licencePage.url} openNewTab>
+                {job.licencePage.title}
+              </Link>{' '}
+              ({job.licencePage.spaceKey}, {(job.licencePage.at || '').slice(0, 10)})
+            </Text>
+          )}
+          {published && (
+            <SectionMessage appearance="success" title={t(published.updated ? 'licence.page.updated' : 'licence.page.created')}>
+              <Text>
+                <Link href={published.url} openNewTab>
+                  {published.title}
+                </Link>
+              </Text>
+              <Text>{t('licence.page.linked')}</Text>
+            </SectionMessage>
+          )}
+          {!spaces ? (
+            <Button onClick={loadSpaces}>{t('licence.page.choose')}</Button>
+          ) : !spaces.available ? (
+            <Text>{t('licence.page.noConfluence')}</Text>
+          ) : spaces.spaces.length === 0 ? (
+            <Text>{t('licence.page.noSpaces')}</Text>
+          ) : (
+            <Inline space="space.100" alignBlock="center">
+              <Box xcss={{ width: '260px' }}>
+                <Select
+                  inputId="licence-space"
+                  aria-label={t('licence.page.space')}
+                  options={spaces.spaces.map((x) => ({ label: `${x.name} (${x.key})`, value: x.key }))}
+                  value={spaces.spaces.filter((x) => x.key === spaceKey).map((x) => ({ label: `${x.name} (${x.key})`, value: x.key }))[0]}
+                  onChange={(o) => setSpaceKey(o?.value || null)}
+                />
+              </Box>
+              <Button appearance="primary" onClick={publishLicence} isDisabled={saving || !spaceKey}>
+                {t(job.licencePage?.spaceKey === spaceKey ? 'licence.page.update' : 'licence.page.publish')}
+              </Button>
+            </Inline>
+          )}
         </Box>
       )}
 

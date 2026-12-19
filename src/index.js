@@ -50,6 +50,9 @@ import {
   withdrawnStages,
   withdrawalTargets,
   applyWithdrawal,
+  licencePageTitle,
+  licencePageBody,
+  historyOf,
 } from './frontend/main-ui-kit/lib/extras';
 import { daysUntil } from './frontend/main-ui-kit/lib/rights';
 import { translator, money } from './text';
@@ -358,6 +361,130 @@ async function recordWithdrawal(previous, policy, accountId) {
   }
   return out;
 }
+
+/** The history without the run of `action` rows at its end. */
+function dropTrailing(list, action) {
+  let n = list.length;
+  while (n > 0 && list[n - 1].action === action) n -= 1;
+  return list.slice(0, n);
+}
+
+/**
+ * Confluence spaces the user can see, for publishing the licence page.
+ * Only team (global) spaces: personal spaces carry a person's name.
+ * Returns { available:false } when Confluence is not on the site.
+ */
+resolver.define('listLicenceSpaces', async ({ context }) => {
+  await fetchIssueAsUser(context.extension.issue.id);
+  let res;
+  try {
+    res = await api.asUser().requestConfluence(route`/wiki/api/v2/spaces?type=global&status=current&limit=100`);
+  } catch (e) {
+    return { available: false };
+  }
+  if (!res.ok) return { available: false };
+  const body = await res.json();
+  return {
+    available: true,
+    spaces: (body.results || []).map((sp) => ({ key: sp.key, name: sp.name })),
+  };
+});
+
+/**
+ * Publish (or update) the licence as a Confluence page in a space the user
+ * picks, then link it from the work item, so the page shows on the trail
+ * ("Pages about this work") and anyone on the client side can read the terms.
+ * Runs as the user: they need permission to add pages in that space.
+ */
+resolver.define('publishLicencePage', async ({ payload, context }) => {
+  const issueId = context.extension.issue.id;
+  const issue = await fetchIssueAsUser(issueId);
+  const job = await getJob(issueId);
+  if (!job || job.status !== 'granted') throw new Error('Record the terms before publishing the licence.');
+  const spaceKey = String(payload?.spaceKey || '');
+  if (!/^[A-Za-z0-9]{1,255}$/.test(spaceKey)) throw new Error('Choose a Confluence space.');
+
+  const sp = await api.asUser().requestConfluence(route`/wiki/api/v2/spaces?keys=${spaceKey}`);
+  const space = sp.ok ? (await sp.json()).results?.[0] : null;
+  if (!space) throw new Error(`You cannot see the Confluence space ${spaceKey}.`);
+
+  const site = context.siteUrl || '';
+  const issueUrl = `${site}/browse/${issue.key}`;
+  const title = licencePageTitle({ ...job, issueKey: issue.key });
+  const value = licencePageBody({ ...job, issueKey: issue.key, summary: issue.fields.summary }, money, issueUrl);
+
+  const prev = job.licencePage;
+  const updatePage = async (id) => {
+    const cur = await api.asUser().requestConfluence(route`/wiki/api/v2/pages/${id}`);
+    if (!cur.ok) return null;
+    const c = await cur.json();
+    const up = await api.asUser().requestConfluence(route`/wiki/api/v2/pages/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id,
+        status: 'current',
+        title,
+        body: { representation: 'storage', value },
+        version: { number: (c.version?.number || 1) + 1, message: 'Terms updated from Jira' },
+      }),
+    });
+    if (!up.ok) throw new Error(`Confluence did not update the page (HTTP ${up.status}).`);
+    return up.json();
+  };
+
+  let page = null;
+  let updated = false;
+  if (prev?.id && prev.spaceKey === spaceKey) {
+    page = await updatePage(prev.id);
+    updated = !!page;
+  }
+  if (!page) {
+    const res = await api.asUser().requestConfluence(route`/wiki/api/v2/pages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ spaceId: space.id, status: 'current', title, body: { representation: 'storage', value } }),
+    });
+    if (res.ok) {
+      page = await res.json();
+    } else if (res.status === 400) {
+      // A page with this title is already in the space (published for this
+      // job before): update that page instead of making a second one.
+      const found = await api.asUser().requestConfluence(route`/wiki/api/v2/spaces/${space.id}/pages?title=${title}&limit=1`);
+      const existing = found.ok ? (await found.json()).results?.[0] : null;
+      if (existing) {
+        page = await updatePage(existing.id);
+        updated = !!page;
+      }
+    }
+    if (!page) throw new Error(`Confluence did not create the page (HTTP ${res.status}). You may not be allowed to add pages in ${spaceKey}.`);
+  }
+
+  const url = `${page._links?.base || `${site}/wiki`}${page._links?.webui || ''}`;
+  // Link the page from the work item (same globalId = update, not a duplicate).
+  await api.asUser().requestJira(route`/rest/api/3/issue/${issue.key}/remotelink`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      globalId: `talk-isnt-cheap-licence-${page.id}`,
+      relationship: 'Voice licence',
+      object: { url, title: page.title },
+    }),
+  });
+
+  const { accountId } = context;
+  const fresh = await getJob(issueId);
+  const at = new Date().toISOString();
+  await putJob({
+    ...fresh,
+    issueId,
+    licencePage: { id: page.id, spaceKey, url, title: page.title, at },
+    // Publishing again with nothing changed in between replaces the last
+    // "published" row instead of adding another one.
+    history: addHistory(dropTrailing(historyOf(fresh), 'licencePublished'), { action: 'licencePublished', at, by: accountId }),
+  });
+  return { url, title: page.title, updated };
+});
 
 /** The client confirmed that the withdrawn AI uses stopped: the terms now refuse them. */
 resolver.define('confirmWithdrawal', async ({ context }) => {
