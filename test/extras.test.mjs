@@ -209,3 +209,21 @@ test('renewalLetter: builds the offer text from the renewal', async () => {
   assert.match(text, /renewal.messageClosing$/);
   assert.equal(renewalLetter(null, null, tr, String), '');
 });
+
+test('withdrawal: finds the jobs that still allow a withdrawn stage', async () => {
+  const { withdrawnStages, withdrawalTargets, applyWithdrawal } = await import('../src/frontend/main-ui-kit/lib/extras.js');
+  const prev = { ai: { training: 'ask', generation: 'deny', use: 'allow' } };
+  const next = { ai: { training: 'deny', generation: 'deny', use: 'deny' } };
+  assert.deepEqual(withdrawnStages(prev, next), ['training', 'use']);
+  assert.deepEqual(withdrawnStages(null, { ai: { training: 'deny' } }), ['training']);
+  const jobs = [
+    { issueId: '1', status: 'granted', request: { talent: 'Aoi Mori', ai: { training: 'allow', use: 'deny' } } },
+    { issueId: '2', status: 'granted', request: { talent: 'aoi mori', ai: { training: 'deny', use: 'deny' } } },
+    { issueId: '3', status: 'draft', request: { talent: 'Aoi Mori', ai: { training: 'allow' } } },
+    { issueId: '4', status: 'granted', endDate: '2026-01-01', afterEnd: { state: 'removed' }, request: { talent: 'Aoi Mori', ai: { use: 'allow' } } },
+    { issueId: '5', status: 'granted', request: { talent: 'Ken Sato', ai: { training: 'allow' } } },
+  ];
+  const t = withdrawalTargets(jobs, 'Aoi Mori', ['training', 'use'], '2026-12-19');
+  assert.deepEqual(t.map((x) => [x.job.issueId, x.stages]), [['1', ['training']]]);
+  assert.deepEqual(applyWithdrawal({ ai: { training: 'allow', use: 'allow' } }, ['training']).ai, { training: 'deny', use: 'allow' });
+});

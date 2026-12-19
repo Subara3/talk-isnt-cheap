@@ -65,7 +65,8 @@
     "use": "Using generated audio in a released work",
     "unset": "Not asked yet",
     "deny": "Refuses",
-    "allow": "Allows (licensed)"
+    "allow": "Allows (licensed)",
+    "withdrawn": "Consent withdrawn"
   },
   "action": {
     "save": "Save draft",
@@ -206,9 +207,10 @@
     "ending": "Licences ending in the next 60 days",
     "perpetual": "Perpetual buyouts",
     "drafts": "Jobs with terms still in draft",
-    "fields": "Fields: voiceStatus, voiceTalent, voiceClient, voiceMedia, voiceTerritory, voiceTerm, voiceExclusive, voiceAiTraining, voiceAiGeneration, voiceAiUse, voiceAiAllowed, voiceConsentCheck, voiceExclusiveCheck, voiceAfterEnd, voiceTotal, voiceStarts, voiceEnds.",
+    "fields": "Fields: voiceStatus, voiceTalent, voiceClient, voiceMedia, voiceTerritory, voiceTerm, voiceExclusive, voiceAiTraining, voiceAiGeneration, voiceAiUse, voiceAiAllowed, voiceConsentCheck, voiceExclusiveCheck, voiceAfterEnd, voiceWithdrawal, voiceTotal, voiceStarts, voiceEnds.",
     "exclusive": "Jobs that would break another client's exclusivity",
-    "ended": "Ended licences nobody has closed"
+    "ended": "Ended licences nobody has closed",
+    "withdrawal": "AI consent withdrawn, not closed"
   },
   "samples": {
     "intro": "Add ten example voice jobs to a project, with links, client comments, recorded terms and three talents' AI policies, plus three work items of the client's other teams that reuse a recording. They are ordinary work items and can be deleted like any other. Running it again only adds what is missing.",
@@ -363,7 +365,9 @@
       "granted": "Terms recorded",
       "reopened": "Terms reopened",
       "renewed": "Reopened for a renewal",
-      "takedown": "Take-down confirmed"
+      "takedown": "Take-down confirmed",
+      "withdrawn": "The talent withdrew AI consent",
+      "withdrawalDone": "Client confirmed the AI use stopped"
     },
     "field": {
       "talent": "Talent",
@@ -396,5 +400,26 @@
     "intro": "What this client may use each recording for, until when, and what the talent agreed about AI. Read live from the rights ledger in Jira.",
     "ended": "Ended {date}",
     "none": "No recorded licences for this client that you can see."
+  },
+  "withdrawal": {
+    "title": "AI consent withdrawn: {stages}",
+    "body": "On {date}, {talent} withdrew consent to {stages}. These terms still allow it, so the job cannot be delivered until the client stops that use.",
+    "trail": "Other teams' work that uses this recording: {work}.",
+    "messageLabel": "Message to send to the client",
+    "messageOpening": "Hello {client},",
+    "messageBody": "{talent} has withdrawn consent to the following AI use of their voice: {stages}. Please stop this use of the recording, including any AI model or generated audio made from it, and delete what was made.",
+    "messageAsk": "Let us know when it has stopped. The rest of the licence is unchanged.",
+    "askText": "The talent has withdrawn consent to {stages} for this recording. Please stop that use and delete anything made with it ({work}).",
+    "ask": "Ask the {count} people who handled it to stop",
+    "confirm": "The client confirmed the use stopped",
+    "doneTitle": "AI consent withdrawal closed",
+    "doneBody": "On {date}, the client confirmed that {stages} stopped. The terms now refuse it.",
+    "savedTitle": "Consent withdrawn on {count} recorded jobs",
+    "savedBody": "These jobs allow what the talent now refuses: {stages}. Each job has a note, and delivery is blocked until the client confirms the use stopped.",
+    "savedHidden": "{count} more jobs you cannot open were updated too.",
+    "savedNone": "No recorded job allows what the talent now refuses.",
+    "stages": "Withdrawn",
+    "search": "AI consent withdrawn, not closed",
+    "savedTitleOne": "Consent withdrawn on 1 recorded job"
   }
 }

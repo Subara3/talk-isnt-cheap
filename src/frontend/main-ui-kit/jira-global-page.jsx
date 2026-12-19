@@ -178,6 +178,7 @@ function JqlSearches({ t, siteUrl }) {
     ['drafts', 'voiceStatus = draft ORDER BY updated DESC'],
     ['exclusive', 'voiceExclusiveCheck = clash'],
     ['ended', 'voiceStatus = granted AND voiceEnds < startOfDay() AND voiceAfterEnd = none ORDER BY voiceEnds ASC'],
+    ['withdrawal', 'voiceWithdrawal = open ORDER BY updated DESC'],
   ];
   return (
     <Stack space="space.200">
@@ -200,13 +201,14 @@ function JqlSearches({ t, siteUrl }) {
  * AI stage; the panel applies it to every new job and flags jobs that allow
  * what the talent refuses (the workflow validator then blocks delivery).
  */
-function Policies({ t }) {
+function Policies({ t, siteUrl }) {
   const [list, setList] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [form, setForm] = useState({ name: '', ai: { training: 'ask', generation: 'ask', use: 'ask' }, note: '' });
   const [formKey, setFormKey] = useState(0); // redraws the uncontrolled text fields
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [withdrawal, setWithdrawal] = useState(null); // result of the last save
 
   const load = () => invoke('listPolicies').then((r) => { setList(r.policies); setIsAdmin(r.isAdmin); }).catch((e) => setMsg({ appearance: 'error', text: e.message }));
   useEffect(() => {
@@ -222,7 +224,8 @@ function Policies({ t }) {
     setBusy(true);
     setMsg(null);
     try {
-      await invoke('savePolicy', { policy: form });
+      const res = await invoke('savePolicy', { policy: form });
+      setWithdrawal(res?.withdrawal?.stages?.length ? res.withdrawal : null);
       setMsg({ appearance: 'success', text: fmt(t('policy.saved'), { name: form.name }) });
       setForm({ name: '', ai: { training: 'ask', generation: 'ask', use: 'ask' }, note: '' });
       setFormKey((k) => k + 1);
@@ -250,6 +253,40 @@ function Policies({ t }) {
     <Stack space="space.200">
       <Text>{t('policy.intro')}</Text>
       {msg && <SectionMessage appearance={msg.appearance}><Text>{msg.text}</Text></SectionMessage>}
+      {withdrawal && (
+        <SectionMessage
+          appearance={withdrawal.jobs.length ? 'error' : 'information'}
+          title={withdrawal.jobs.length ? fmt(t(withdrawal.jobs.length === 1 ? 'withdrawal.savedTitleOne' : 'withdrawal.savedTitle'), { count: withdrawal.jobs.length }) : undefined}
+        >
+          {withdrawal.jobs.length ? (
+            <Text>{fmt(t('withdrawal.savedBody'), { stages: withdrawal.stages.map((s) => t(`aiShort.${s}`)).join(', ') })}</Text>
+          ) : (
+            <Text>{t('withdrawal.savedNone')}</Text>
+          )}
+          {withdrawal.jobs.length > 0 && (
+            <DynamicTable
+              head={{
+                cells: [
+                  { key: 'job', content: t('ledger.job') },
+                  { key: 'client', content: t('ledger.client') },
+                  { key: 'stages', content: t('withdrawal.stages') },
+                  { key: 'end', content: t('ledger.ends') },
+                ],
+              }}
+              rows={withdrawal.jobs.map((j) => ({
+                key: j.issueId,
+                cells: [
+                  { key: 'job', content: <Link href={`${siteUrl || ''}/browse/${j.issueKey}`}>{j.issueKey}</Link> },
+                  { key: 'client', content: j.request?.client || '' },
+                  { key: 'stages', content: j.withdrawal.stages.map((s) => t(`aiShort.${s}`)).join(', ') },
+                  { key: 'end', content: j.endDate || t('term.0') },
+                ],
+              }))}
+            />
+          )}
+          {withdrawal.hidden > 0 && <Text>{fmt(t('withdrawal.savedHidden'), { count: withdrawal.hidden })}</Text>}
+        </SectionMessage>
+      )}
       <DynamicTable
         head={{
           cells: [
@@ -692,7 +729,7 @@ function Ledger({ languageButton }) {
         </TabPanel>
         <TabPanel>
           <Box xcss={xcss({ paddingTop: 'space.200', width: '100%' })}>
-            <Policies t={t} />
+            <Policies t={t} siteUrl={context?.siteUrl} />
           </Box>
         </TabPanel>
         <TabPanel>

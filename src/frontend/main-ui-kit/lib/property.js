@@ -74,6 +74,8 @@ export function toProperty(record, check, exCheck = 'ok') {
     // 'removed' (taken down) or 'renewed'. A past end date with 'none' is an
     // ended licence nobody has closed (see the JQL search on the ledger page).
     afterEnd: record.afterEnd?.state || 'none',
+    // 'none' | 'open' (the talent withdrew an AI consent these terms allow) | 'done'
+    withdrawal: record.withdrawal?.state || 'none',
   };
   // Dates must be YYYY-MM-DD to be indexed; leave them out when unknown
   // (perpetual licences have no end date).

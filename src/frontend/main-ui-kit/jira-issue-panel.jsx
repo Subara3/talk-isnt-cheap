@@ -375,6 +375,32 @@ function Panel({ languageButton }) {
     }
   };
 
+  // J. The talent withdrew an AI consent these terms allow.
+  const withdrawal = job?.withdrawal?.state === 'open' ? job.withdrawal : null;
+  const withdrawnList = withdrawal ? withdrawal.stages.map((s) => t(`aiShort.${s}`)).join(', ') : '';
+  // Full stage names, for use inside a sentence ("withdrew consent to training an AI model...").
+  const withdrawnText = withdrawal ? withdrawal.stages.map((s) => lowerFirst(t(`ai.${s}`))).join(', ') : '';
+  const withdrawalMessage = withdrawal
+    ? [
+        fmt(t('withdrawal.messageOpening'), { client: job.request?.client || '' }).trim(),
+        '',
+        fmt(t('withdrawal.messageBody'), { talent: job.request?.talent || '', stages: withdrawnText }),
+        '',
+        t('withdrawal.messageAsk'),
+      ].join('\n')
+    : '';
+  const confirmWithdrawal = async () => {
+    setSaving(true);
+    try {
+      await invoke('confirmWithdrawal');
+      await load();
+    } catch (e) {
+      setMessage({ appearance: 'error', text: e.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const confirmTakedown = async () => {
     setSaving(true);
     try {
@@ -389,15 +415,16 @@ function Panel({ languageButton }) {
 
   // Ask everyone who handled the recording to delete their copies.
   // The note is posted as the current user, so the mentions are theirs.
-  const askHandlers = async () => {
+  const askHandlers = async (textKey = 'trail.askText', values = {}) => {
     setSaving(true);
     try {
       const people = (graph.handlers || []).filter((p) => p.accountId !== context?.accountId);
       await invoke('askHandlers', {
         accountIds: people.map((p) => p.accountId),
-        text: fmt(t('trail.askText'), {
+        text: fmt(t(textKey), {
           date: job?.endDate || '',
           work: [issueKey, ...openTrail.map((x) => x.node.key)].join(', '),
+          ...values,
         }),
       });
       setAsked(true);
@@ -487,6 +514,49 @@ function Panel({ languageButton }) {
           </SectionMessage>
         ))}
 
+      {/* J. The talent withdrew an AI consent */}
+      {withdrawal && (
+        <SectionMessage appearance="error" title={fmt(t('withdrawal.title'), { stages: withdrawnList })}>
+          <Text>
+            {fmt(t('withdrawal.body'), {
+              talent: job.request?.talent || '',
+              stages: withdrawnText,
+              date: (withdrawal.at || '').slice(0, 10),
+            })}
+          </Text>
+          {openTrail.length > 0 && (
+            <Text>
+              {fmt(t('withdrawal.trail'), { work: openTrail.map((x) => `${x.node.key} (${x.node.status?.name || ''})`).join(', ') })}
+            </Text>
+          )}
+          <Label labelFor="withdrawal-message">{t('withdrawal.messageLabel')}</Label>
+          <TextArea id="withdrawal-message" value={withdrawalMessage} isReadOnly resize="auto" minimumRows={7} />
+          <ButtonGroup>
+            {otherHandlers.length > 0 &&
+              (asked ? (
+                <Text>{t('trail.askDone')}</Text>
+              ) : (
+                <Button onClick={() => askHandlers('withdrawal.askText', { stages: withdrawnText })} isDisabled={saving}>
+                  {fmt(t('withdrawal.ask'), { count: otherHandlers.length })}
+                </Button>
+              ))}
+            <Button appearance="primary" onClick={confirmWithdrawal} isDisabled={saving}>
+              {t('withdrawal.confirm')}
+            </Button>
+          </ButtonGroup>
+        </SectionMessage>
+      )}
+      {job?.withdrawal?.state === 'done' && (
+        <SectionMessage appearance="success" title={t('withdrawal.doneTitle')}>
+          <Text>
+            {fmt(t('withdrawal.doneBody'), {
+              stages: job.withdrawal.stages.map((s) => lowerFirst(t(`ai.${s}`))).join(', '),
+              date: (job.withdrawal.doneAt || '').slice(0, 10),
+            })}
+          </Text>
+        </SectionMessage>
+      )}
+
       {/* C. After the licence ended */}
       {afterEnd === 'open' && (
         <SectionMessage appearance="error" title={fmt(t('takedown.title'), { date: job.endDate })}>
@@ -500,7 +570,7 @@ function Panel({ languageButton }) {
             (asked ? (
               <Text>{t('trail.askDone')}</Text>
             ) : (
-              <Button onClick={askHandlers} isDisabled={saving}>
+              <Button onClick={() => askHandlers()} isDisabled={saving}>
                 {fmt(t('trail.ask'), { count: otherHandlers.length })}
               </Button>
             ))}
@@ -1064,6 +1134,12 @@ function Panel({ languageButton }) {
 }
 
 /** Label of a history field (a usage term or an AI stage). */
+/** Lower-case the first letter (English labels used inside a sentence). */
+function lowerFirst(text) {
+  const v = String(text || '');
+  return v.charAt(0).toLowerCase() + v.slice(1);
+}
+
 function historyField(field, t) {
   if (field.startsWith('ai.')) return `AI: ${t(`aiShort.${field.slice(3)}`)}`;
   return t(`history.field.${field}`);

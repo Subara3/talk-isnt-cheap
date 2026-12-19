@@ -460,6 +460,38 @@ export function renewalLetter(record, offer, tr, money) {
 }
 
 // ---------------------------------------------------------------------------
+// J. A talent withdraws AI consent
+// ---------------------------------------------------------------------------
+
+/** AI stages the new policy refuses that the previous one did not. */
+export function withdrawnStages(previous, next) {
+  return AI_STAGES.filter((s) => next?.ai?.[s] === 'deny' && previous?.ai?.[s] !== 'deny');
+}
+
+/**
+ * Recorded jobs of this talent that still allow one of the withdrawn stages,
+ * and are not closed (taken down). Each comes with the stages it allows.
+ *
+ * @returns {{job:object, stages:string[]}[]}
+ */
+export function withdrawalTargets(jobs, name, stages, today) {
+  const key = talentKey(name);
+  if (!key || !stages?.length) return [];
+  return (jobs || [])
+    .filter((j) => j.status === 'granted' && talentKey(j.request?.talent) === key)
+    .filter((j) => takedownState(j, today) !== 'removed')
+    .map((j) => ({ job: j, stages: stages.filter((s) => j.request?.ai?.[s] === 'allow') }))
+    .filter((x) => x.stages.length);
+}
+
+/** Terms after the client confirmed the withdrawn uses stopped. */
+export function applyWithdrawal(request, stages) {
+  const ai = { ...(request?.ai || {}) };
+  for (const s of stages || []) ai[s] = 'deny';
+  return { ...request, ai };
+}
+
+// ---------------------------------------------------------------------------
 // H. History of the terms
 // ---------------------------------------------------------------------------
 

@@ -236,6 +236,9 @@ modules:
         - path: afterEnd
           type: string
           searchAlias: voiceAfterEnd
+        - path: withdrawal
+          type: string
+          searchAlias: voiceWithdrawal
         - path: total
           type: number
           searchAlias: voiceTotal

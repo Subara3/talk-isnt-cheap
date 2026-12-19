@@ -37,6 +37,8 @@ Built on Atlassian Forge for Codegeist 2026 (Apps for Specialized Industries).
 
 **Client licences (Confluence macro)**: insert "Talk Isn't Cheap: client licences" on a client's account page and enter the client name. The page lists every licence that client holds: talent, media, territory, end date and AI consent, read live and limited to the jobs the viewer can open in Jira.
 
+**AI consent withdrawn**: when a talent's standing policy starts refusing an AI stage (for example training), every recorded job of that talent that still allows it gets an open withdrawal: a note on the job, an entry in the history and the JQL field `voiceWithdrawal = open`. The ledger lists the jobs right after the policy is saved. On each job the panel drafts the message for the client, can mention everyone who handled the recording (found through Teamwork Graph) to stop that use, and blocks delivery until someone confirms the client stopped it; the terms then refuse that stage.
+
 **History of the terms**: every change to the terms and the AI consent is kept with who made it and when (draft saved, terms recorded, reopened, renewed, take-down confirmed, and each field that changed from what to what). Saves that change nothing are not listed. The panel shows it at the bottom.
 
 **Jira Automation actions**: two steps you can add to any Automation rule. Both take a work item key (usually `{{issue.key}}`) and run with the permissions of the rule's connection.

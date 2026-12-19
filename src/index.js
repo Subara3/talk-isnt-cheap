@@ -39,7 +39,18 @@ import {
 } from './store';
 import { syncJobAndLinked, syncTalent, addNote, receiptLines, checksFor } from './sync';
 import { deliveryBlocker } from './frontend/main-ui-kit/lib/property';
-import { RATE_CARD_PRESETS, addHistory, talentKey, renewalOffer, renewalLetter, takedownState } from './frontend/main-ui-kit/lib/extras';
+import {
+  RATE_CARD_PRESETS,
+  addHistory,
+  talentKey,
+  renewalOffer,
+  renewalLetter,
+  takedownState,
+  termChanges,
+  withdrawnStages,
+  withdrawalTargets,
+  applyWithdrawal,
+} from './frontend/main-ui-kit/lib/extras';
 import { daysUntil } from './frontend/main-ui-kit/lib/rights';
 import { translator, money } from './text';
 import { createSamples } from './samples';
@@ -292,9 +303,89 @@ resolver.define('listPolicies', async () => ({ policies: await allPolicies(), is
  * (a new refusal can block delivery of a job that allows that stage).
  */
 resolver.define('savePolicy', async ({ payload, context }) => {
+  const key = talentKey(payload?.policy?.name);
+  const previous = (await allPolicies()).find((p) => talentKey(p.name) === key) || null;
   const policy = await savePolicy(payload.policy, context.accountId);
+  const withdrawn = await recordWithdrawal(previous, policy, context.accountId);
   await syncTalent(policy.name);
-  return policy;
+  // Only report the jobs the user can open; the notes are on every affected job.
+  const visible = await filterVisible(withdrawn.map((w) => w.job));
+  const shown = new Set(visible.map((j) => j.issueId));
+  return {
+    policy,
+    withdrawal: {
+      stages: withdrawnStages(previous, policy),
+      jobs: withdrawn.filter((w) => shown.has(w.job.issueId)).map((w) => ({ ...w.job, withdrawal: w.withdrawal })),
+      hidden: withdrawn.length - shown.size,
+    },
+  };
+});
+
+const STAGE_NOTE = { training: 'AI training', generation: 'synthetic voice generation', use: 'AI use in the work' };
+
+/**
+ * A talent's new policy refuses an AI stage it did not refuse before: every
+ * recorded job of that talent that still allows the stage gets an open
+ * withdrawal, a history entry and a note. Delivery stays blocked (the job now
+ * conflicts with the policy) until the client confirms in the panel that the
+ * use stopped, which changes the terms to "refused".
+ */
+async function recordWithdrawal(previous, policy, accountId) {
+  const stages = withdrawnStages(previous, policy);
+  if (!stages.length) return [];
+  const now = new Date().toISOString();
+  const targets = withdrawalTargets(await allJobs(), policy.name, stages, now.slice(0, 10));
+  const out = [];
+  for (const { job, stages: st } of targets) {
+    const withdrawal = { stages: st, at: now, by: accountId || null, state: 'open' };
+    const record = {
+      ...job,
+      withdrawal,
+      history: addHistory(job.history, {
+        action: 'withdrawn',
+        at: now,
+        by: accountId || null,
+        changes: st.map((x) => ({ field: `ai.${x}`, from: 'allow', to: 'withdrawn' })),
+      }),
+      updatedAt: now,
+    };
+    await putJob(record);
+    await addNote(job.issueId, [
+      `${policy.name} withdrew consent to ${st.map((x) => STAGE_NOTE[x]).join(' and ')}. These terms still allow it.`,
+      'Ask the client and every team using this recording to stop that use, then confirm it in the panel. Until then the job cannot be delivered.',
+    ]);
+    out.push({ job: record, withdrawal });
+  }
+  return out;
+}
+
+/** The client confirmed that the withdrawn AI uses stopped: the terms now refuse them. */
+resolver.define('confirmWithdrawal', async ({ context }) => {
+  const issueId = context.extension.issue.id;
+  await fetchIssueAsUser(issueId);
+  const job = await getJob(issueId);
+  if (!job || job.withdrawal?.state !== 'open') throw new Error('There is no open consent withdrawal on this job.');
+  const now = new Date().toISOString();
+  const request = applyWithdrawal(job.request, job.withdrawal.stages);
+  const record = {
+    ...job,
+    request,
+    withdrawal: { ...job.withdrawal, state: 'done', doneAt: now, doneBy: context.accountId },
+    history: addHistory(job.history, {
+      action: 'withdrawalDone',
+      at: now,
+      by: context.accountId,
+      changes: termChanges(job.request, request),
+    }),
+    updatedAt: now,
+    updatedBy: context.accountId,
+  };
+  await putJob(record);
+  await syncJobAndLinked(record);
+  await addNote(issueId, [
+    `The client confirmed that ${job.withdrawal.stages.map((x) => STAGE_NOTE[x]).join(' and ')} stopped. The terms now refuse it.`,
+  ]);
+  return record;
 });
 
 resolver.define('deletePolicy', async ({ payload }) => {

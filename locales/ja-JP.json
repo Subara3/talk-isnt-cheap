@@ -65,7 +65,8 @@
     "use": "合成した音声を作品に使う",
     "unset": "未確認",
     "deny": "許可しない",
-    "allow": "許可する（有料）"
+    "allow": "許可する（有料）",
+    "withdrawn": "同意を撤回"
   },
   "action": {
     "save": "下書きを保存",
@@ -206,9 +207,10 @@
     "ending": "60日以内に使用期限が来る案件",
     "perpetual": "無期限の買い切り",
     "drafts": "条件が下書きのままの案件",
-    "fields": "使える項目：voiceStatus, voiceTalent, voiceClient, voiceMedia, voiceTerritory, voiceTerm, voiceExclusive, voiceAiTraining, voiceAiGeneration, voiceAiUse, voiceAiAllowed, voiceConsentCheck, voiceExclusiveCheck, voiceAfterEnd, voiceTotal, voiceStarts, voiceEnds",
+    "fields": "使える項目：voiceStatus, voiceTalent, voiceClient, voiceMedia, voiceTerritory, voiceTerm, voiceExclusive, voiceAiTraining, voiceAiGeneration, voiceAiUse, voiceAiAllowed, voiceConsentCheck, voiceExclusiveCheck, voiceAfterEnd, voiceWithdrawal, voiceTotal, voiceStarts, voiceEnds",
     "exclusive": "ほかの依頼主の独占とぶつかる案件",
-    "ended": "期限が切れたまま対応していない案件"
+    "ended": "期限が切れたまま対応していない案件",
+    "withdrawal": "AIへの同意の撤回が未対応"
   },
   "samples": {
     "intro": "プロジェクトに声の仕事の例を10件入れます。リンク、依頼主のコメント、記録済みの条件、3人の声優のAI方針に加えて、依頼主のほかのチームが録音を使い回す作業を3件入れます。ふつうの作業項目なので、ほかと同じように削除できます。もう一度実行すると、足りないものだけを入れます。",
@@ -363,7 +365,9 @@
       "granted": "条件を記録",
       "reopened": "条件を開き直し",
       "renewed": "更新のため開き直し",
-      "takedown": "取り下げを確認"
+      "takedown": "取り下げを確認",
+      "withdrawn": "声優がAIへの同意を撤回",
+      "withdrawalDone": "依頼主がAI利用の停止を確認"
     },
     "field": {
       "talent": "声優",
@@ -396,5 +400,26 @@
     "intro": "この依頼主が録音を何に、いつまで使えるか、AIについて声優が何に同意したか。Jiraの権利台帳から読み込んでいます。",
     "ended": "{date} に期限切れ",
     "none": "この依頼主について、あなたが見られる使用許諾はありません。"
+  },
+  "withdrawal": {
+    "title": "AIへの同意が撤回されました：{stages}",
+    "body": "{date}に{talent}さんが「{stages}」への同意を撤回しました。この条件ではまだ許可しているため、依頼主がその使い方をやめるまで納品できません。",
+    "trail": "この録音を使っているほかのチームの作業：{work}",
+    "messageLabel": "依頼主に送る文面",
+    "messageOpening": "{client} 様",
+    "messageBody": "{talent}さんが、声のAI利用のうち「{stages}」への同意を撤回しました。この録音のその使い方を止め、録音から作ったAIモデルや合成音声も削除してください。",
+    "messageAsk": "止めた時点でお知らせください。そのほかの使用許諾の内容は変わりません。",
+    "askText": "この録音について、声優が「{stages}」への同意を撤回しました。その使い方を止め、録音から作ったものを削除してください（{work}）。",
+    "ask": "扱った{count}人に、使うのを止めるよう頼む",
+    "confirm": "依頼主が使用の停止を確認した",
+    "doneTitle": "同意の撤回への対応が済みました",
+    "doneBody": "{date}に依頼主が「{stages}」の停止を確認しました。条件は「許可しない」に変わっています。",
+    "savedTitle": "{count}件の記録済みの案件で同意が撤回されました",
+    "savedBody": "これらの案件は、声優が新たに断った使い方を許可しています：{stages}。各案件にお知らせを書き込み、依頼主が停止を確認するまで納品を止めています。",
+    "savedHidden": "あなたが開けない案件も{count}件更新しました。",
+    "savedNone": "声優が新たに断った使い方を許可している記録済みの案件はありません。",
+    "stages": "撤回した段階",
+    "search": "AIへの同意の撤回が未対応",
+    "savedTitleOne": "1件の記録済みの案件で同意が撤回されました"
   }
 }
