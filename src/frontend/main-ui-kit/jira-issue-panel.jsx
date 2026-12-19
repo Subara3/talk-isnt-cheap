@@ -26,6 +26,7 @@ import ForgeReconciler, {
   Checkbox,
   DatePicker,
   DynamicTable,
+  Em,
   Heading,
   Inline,
   Label,
@@ -73,6 +74,7 @@ import {
   teamsOfSpace,
   spaceKeyOf,
 } from './lib/twg';
+import { jiraComments, jiraTrail, jiraHandlers, jiraSpaceItems } from './lib/jira-fallback';
 import { deliveryBlocker } from './lib/property';
 import {
   extraUse,
@@ -132,22 +134,46 @@ function useGraphContext(context, talentId) {
     const projectId = context.extension.project?.id;
     let cancelled = false;
 
+    const siteUrl = context.siteUrl;
+    const issueKeyNow = context.extension.issue.key;
     const errors = [];
+    // Parts that came from Jira's REST API because Teamwork Graph failed.
+    const fromJira = new Set();
     const safe = (p, label) =>
       p.catch((e) => {
         errors.push(`${label}: ${e.message}`);
         return [];
       });
+    // Ask Teamwork Graph first; if it fails, read the same facts from Jira.
+    const graphOrJira = (graphCall, jiraCall, label) =>
+      graphCall().catch(() =>
+        jiraCall().then(
+          (r) => {
+            fromJira.add(label);
+            return r;
+          },
+          (e) => {
+            errors.push(`${label}: ${e.message}`);
+            return [];
+          }
+        )
+      );
 
     (async () => {
       const [graphLinked, jiraLinked, comments, space, talentItems, trail] = await Promise.all([
-        safe(linkedWorkItems(cloudId, issueId), 'linked'),
-        safe(jiraIssueLinks(cloudId, issueId, context.siteUrl), 'issue links'),
-        safe(jobComments(cloudId, issueId), 'comments'),
-        projectId ? safe(spaceWorkItems(cloudId, projectId), 'space') : Promise.resolve([]),
+        // Jira's own issue links are always merged in, so a graph failure here needs no message.
+        linkedWorkItems(cloudId, issueId).catch(() => {
+          fromJira.add('linked');
+          return [];
+        }),
+        safe(jiraIssueLinks(cloudId, issueId, siteUrl), 'issue links'),
+        graphOrJira(() => jobComments(cloudId, issueId), () => jiraComments(issueId, siteUrl, issueKeyNow), 'comments'),
+        projectId
+          ? graphOrJira(() => spaceWorkItems(cloudId, projectId), () => jiraSpaceItems(cloudId, siteUrl, projectId), 'space')
+          : Promise.resolve([]),
         // Fall back to a JQL count if the graph cannot return the assignee's work items.
         talentId ? talentWorkItems(talentId).catch(() => openAssignedByJql(talentId)) : Promise.resolve([]),
-        safe(voiceTrail(cloudId, issueId), 'voice trail'),
+        graphOrJira(() => voiceTrail(cloudId, issueId), () => jiraTrail(cloudId, issueId, siteUrl), 'trail'),
       ]);
 
       // Who handled the recording: people who opened or updated the job or
@@ -155,13 +181,18 @@ function useGraphContext(context, talentId) {
       const ownSpace = spaceKeyOf(context.extension.issue.key);
       const otherSpaces = [...new Set(trail.map((t) => spaceKeyOf(t.node.key)))].filter((k) => k && k !== ownSpace);
       const [handlers, teamLists] = await Promise.all([
-        safe(handlersOf(cloudId, [issueId, ...trail.map((t) => numericIssueId(t.node))]), 'handlers'),
+        graphOrJira(
+          () => handlersOf(cloudId, [issueId, ...trail.map((t) => numericIssueId(t.node))]),
+          () => jiraHandlers([{ id: issueId, key: issueKeyNow }, ...trail.map((t) => ({ id: numericIssueId(t.node), key: t.node.key }))]),
+          'handlers'
+        ),
         Promise.all(
           otherSpaces.map(async (key) => {
             const res = await requestJira(`/rest/api/3/project/${encodeURIComponent(key)}`);
             if (!res.ok) return { key, teams: [] };
             const project = await res.json();
-            return { key, name: project.name, teams: await safe(teamsOfSpace(cloudId, project.id), `teams of ${key}`) };
+            // Teams exist only in Teamwork Graph; without it the line just says no team was found.
+            return { key, name: project.name, teams: await teamsOfSpace(cloudId, project.id).catch(() => []) };
           })
         ),
       ]);
@@ -179,6 +210,7 @@ function useGraphContext(context, talentId) {
         setGraph({
           loading: false,
           errors,
+          fromJira: [...fromJira],
           linked: linked.map((n) => ({ node: n, job: byId[numericIssueId(n)] || null })),
           linkedGrants: jobs.filter((j) => linkedIds.has(String(j.issueId)) && j.status === 'granted'),
           pastGrants: jobs.filter((j) => j.status === 'granted'),
@@ -776,7 +808,7 @@ function Panel({ languageButton }) {
 
             {/* Where the recording went: work in any space that reaches this job through links. */}
             <Heading size="xsmall">{t('trail.title')}</Heading>
-            <Text>{t('trail.intro')}</Text>
+            <Text>{t((graph.fromJira || []).includes('trail') ? 'trail.introJira' : 'trail.intro')}</Text>
             {graph.trail && graph.trail.length ? (
               <DynamicTable
                 head={{
@@ -896,14 +928,14 @@ function Panel({ languageButton }) {
               <Text>{t('graph.linkedNone')}</Text>
             )}
 
+            {(graph.fromJira || []).length > 0 && graph.errors.length === 0 && (
+              <Text>
+                <Em>{t('graph.fromJira')}</Em>
+              </Text>
+            )}
             {graph.errors.length > 0 && (
-              <SectionMessage
-                appearance="information"
-                title={t(graph.errors.some((e) => /not permitted to query this organization/i.test(e)) ? 'graph.notReadyTitle' : 'graph.unavailableTitle')}
-              >
-                <Text>
-                  {t(graph.errors.some((e) => /not permitted to query this organization/i.test(e)) ? 'graph.notReadyBody' : 'graph.unavailable')}
-                </Text>
+              <SectionMessage appearance="information" title={t('graph.unavailableTitle')}>
+                <Text>{t('graph.unavailable')}</Text>
                 <List type="unordered">
                   {graph.errors.map((e) => (
                     <ListItem key={e}>{e}</ListItem>

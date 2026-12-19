@@ -114,12 +114,11 @@
     "linkedTitle": "Linked jobs",
     "linkedNone": "No linked jobs.",
     "noRecord": "no terms recorded",
-    "unavailable": "The rest of the panel works. Linked jobs also come from Jira's own issue links. Details:",
+    "unavailable": "The rest of the panel works. Details:",
     "openComment": "Open comment",
     "reconfirmedTitle": "New consent confirmed for this job",
     "unavailableTitle": "Some Teamwork Graph data could not be read",
-    "notReadyTitle": "Teamwork Graph is not available for this organization yet",
-    "notReadyBody": "Teamwork Graph answered that this organization cannot be queried yet. We have seen this on a newly created site; on our site the same queries work. Everything else in the panel works, and linked jobs still come from Jira's own issue links. Check that an organization admin approved the app's Teamwork Graph permissions (Atlassian Administration → Connected apps → Talk Isn't Cheap → Authorization), then try again later. Details:"
+    "fromJira": "Some of this context was read from Jira's issue links, comments and history, because Teamwork Graph did not answer on this site."
   },
   "signal": {
     "tv": "TV / broadcast",
@@ -306,6 +305,7 @@
     "askDone": "Asked. They were mentioned in a comment on this work item.",
     "askText": "The usage licence for this recording ended on {date}. Please delete any copies you keep and remove the recording from published material ({work}), or tell us if a renewal is needed.",
     "openTeam": "Open the linked team",
-    "you": "You"
+    "you": "You",
+    "introJira": "Work in any space you can see that links to this job, directly or through one other work item. Read from Jira's issue links. Each one is checked for uses outside the recorded terms."
   }
 }
