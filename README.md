@@ -114,7 +114,7 @@ The interface is in English and Japanese, with a switch on every screen.
 
 - The app writes only its own data into Jira: an issue property named `talkIsntCheap` (for JQL and the validator), its receipt and reminder comments, and, when an administrator asks, the sample jobs.
 
-Scopes: `storage:app`, `read:jira-work`, `write:jira-work`, `read:jira-user`, `read:graph:issue:jira`, `read:graph:issue-comment:jira`, `read:graph:issue-status:jira`, `read:graph:project:jira`, `read:graph:user:atlassian`, `read:graph:team:atlassian`, `read:graph:issue-remote-link:jira`.
+Scopes: `storage:app`, `read:jira-work`, `write:jira-work`, `read:jira-user`, `read:graph:issue:jira`, `read:graph:issue-comment:jira`, `read:graph:issue-status:jira`, `read:graph:project:jira`, `read:graph:user:atlassian`, `read:graph:team:atlassian`, `read:graph:issue-remote-link:jira`, `read:space:confluence`, `read:page:confluence`, `write:page:confluence` (publish the licence page), `write:object:jira`, `read:object:jira`, `delete:object:jira` (the Teamwork Graph connector).
 
 ## Development
 
