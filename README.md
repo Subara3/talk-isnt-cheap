@@ -90,7 +90,7 @@ Scopes: `storage:app`, `read:jira-work`, `write:jira-work`, `read:jira-user`, `r
 
 ```
 npm install
-npm test            # unit tests for pricing and consent rules
+npm test            # unit tests: pricing, consent rules, and the Jira fallback
 forge lint
 forge deploy -e development
 forge install --site <your-site>.atlassian.net --product jira -e development

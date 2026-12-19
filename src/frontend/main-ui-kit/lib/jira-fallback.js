@@ -7,10 +7,17 @@
  * Returned nodes use the same shape as the Teamwork Graph nodes.
  */
 import { requestJira } from '@forge/bridge';
-import { issueAri } from './twg';
+
+const issueAri = (cloudId, issueId) => `ari:cloud:jira:${cloudId}:issue/${issueId}`;
+
+// The request function; tests replace it with a fake Jira.
+let request = requestJira;
+export function setRequestForTests(fn) {
+  request = fn || requestJira;
+}
 
 async function getJson(path, init) {
-  const res = await requestJira(path, init);
+  const res = await request(path, init);
   if (!res.ok) throw new Error(`Jira: HTTP ${res.status}`);
   return res.json();
 }
