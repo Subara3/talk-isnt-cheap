@@ -16,6 +16,11 @@ import {
   talentKey,
   RATE_CARD_PRESETS,
   renewalOffer,
+  termChanges,
+  addHistory,
+  HISTORY_LIMIT,
+  talentStatement,
+  jobsOfTalent,
 } from '../src/frontend/main-ui-kit/lib/extras.js';
 import { deliveryBlocker, toProperty } from '../src/frontend/main-ui-kit/lib/property.js';
 
@@ -154,4 +159,37 @@ test('G: an ended licence renews from today; a wider renewal covers uses already
   assert.ok(offer.wider.changes.includes('ads'));
   assert.ok(offer.wider.refused.includes('generation'));
   assert.equal(renewalOffer({ ...rec, afterEnd: { state: 'removed' } }, DEFAULT_RATE_CARD, '2026-12-19'), null);
+});
+
+test('H: termChanges lists changed terms and AI answers, ignoring media order', () => {
+  const a = base();
+  const b = { ...base(), media: ['internal', 'ads'], ai: { ...base().ai, generation: 'allow' } };
+  const ch = termChanges(a, b);
+  assert.deepEqual(ch.map((c) => c.field), ['media', 'ai.generation']);
+  assert.deepEqual(ch[1], { field: 'ai.generation', from: 'deny', to: 'allow' });
+  assert.deepEqual(termChanges(b, { ...b, media: ['ads', 'internal'] }), []);
+  assert.ok(termChanges(null, a).length >= 8); // a first save counts every answered field
+});
+
+test('H: addHistory keeps the newest entries only', () => {
+  let h = [];
+  for (let i = 0; i < HISTORY_LIMIT + 5; i++) h = addHistory(h, { action: 'saved', at: String(i), by: null });
+  assert.equal(h.length, HISTORY_LIMIT);
+  assert.equal(h[0].at, '5');
+  assert.deepEqual(h.at(-1).changes, []);
+});
+
+test('I: the talent statement lists every licence of that voice, matched by name', () => {
+  const jobs = [
+    { issueKey: 'VA-1', status: 'granted', endDate: '2027-01-01', quote: { total: 198, currency: 'USD' }, request: { ...base(), talent: 'Aoi Mori' } },
+    { issueKey: 'VA-2', status: 'granted', endDate: '2026-12-01', quote: { total: 300, currency: 'USD' }, request: { ...base(), talent: ' aoi  mori ', client: 'Owl Radio', media: ['radio'] } },
+    { issueKey: 'VA-3', status: 'granted', endDate: '2027-01-01', quote: { total: 50, currency: 'USD' }, request: { ...base(), talent: 'Mika Sato' } },
+    { issueKey: 'VA-4', status: 'draft', endDate: null, request: { ...base(), talent: 'Aoi Mori' } },
+  ];
+  assert.deepEqual(jobsOfTalent(jobs, 'Aoi Mori').map((j) => j.issueKey), ['VA-1', 'VA-2']);
+  const text = talentStatement('Aoi Mori', jobs, 'en', (n) => `$${n}`, '2026-12-19');
+  assert.match(text, /Owl Radio \(VA-2\): Radio .*ended, take-down not confirmed yet/);
+  assert.match(text, /Northwind Foods \(VA-1\): Internal use .*running/);
+  assert.ok(!text.includes('VA-3'));
+  assert.ok(text.indexOf('VA-2') < text.indexOf('VA-1')); // sorted by end date
 });

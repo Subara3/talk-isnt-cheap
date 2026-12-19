@@ -43,6 +43,7 @@ import ForgeReconciler, {
   Text,
   TextArea,
   Textfield,
+  User,
   useProductContext,
   useTranslation,
   xcss,
@@ -338,6 +339,12 @@ function Panel({ languageButton }) {
   const blocker = deliveryBlocker(job, checks?.check || 'ok', checks?.exCheck || 'ok');
   const today = new Date().toISOString().slice(0, 10);
   const afterEnd = takedownState(job, today);
+  // Records saved before the history existed still show when they were recorded.
+  const termHistory = job?.history?.length
+    ? job.history
+    : job?.grantedAt
+      ? [{ action: 'granted', at: job.grantedAt, by: job.updatedBy || null, changes: [] }]
+      : [];
   const money = (n) => formatMoney(n, q?.currency || 'USD', locale);
   const set = (field) => (e) => setRequest((r) => ({ ...r, [field]: valueOf(e) }));
   const setAi = (stage) => (e) => setRequest((r) => ({ ...r, ai: { ...r.ai, [stage]: valueOf(e) } }));
@@ -1033,8 +1040,63 @@ function Panel({ languageButton }) {
           </Stack>
         )}
       </Box>
+
+      {/* H. History of the terms: who changed what, and when */}
+      {termHistory.length > 0 && (
+        <Box xcss={sectionStyle}>
+          <Heading size="small">{t('history.title')}</Heading>
+          <Text>{t('history.intro')}</Text>
+          <DynamicTable
+            head={{
+              cells: [
+                { key: 'at', content: t('history.when') },
+                { key: 'by', content: t('history.who') },
+                { key: 'what', content: t('history.what') },
+              ],
+            }}
+            rows={[...termHistory].reverse().map((h, i) => ({
+              key: `${h.at}-${i}`,
+              cells: [
+                { key: 'at', content: `${h.at.slice(0, 10)} ${h.at.slice(11, 16)} UTC` },
+                { key: 'by', content: h.by ? <User accountId={h.by} /> : '—' },
+                {
+                  key: 'what',
+                  content: (
+                    <Stack space="space.050">
+                      <Strong>{t(`history.action.${h.action}`)}</Strong>
+                      {h.changes.map((c) => (
+                        <Text key={c.field}>
+                          {fmt(t('history.change'), { field: historyField(c.field, t), from: historyValue(c.field, c.from, t), to: historyValue(c.field, c.to, t) })}
+                        </Text>
+                      ))}
+                    </Stack>
+                  ),
+                },
+              ],
+            }))}
+            rowsPerPage={10}
+          />
+        </Box>
+      )}
     </Stack>
   );
+}
+
+/** Label of a history field (a usage term or an AI stage). */
+function historyField(field, t) {
+  if (field.startsWith('ai.')) return `AI: ${t(`aiShort.${field.slice(3)}`)}`;
+  return t(`history.field.${field}`);
+}
+
+/** A stored value as people read it. */
+function historyValue(field, v, t) {
+  if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) return '—';
+  if (field.startsWith('ai.')) return t(`ai.${v}`);
+  if (field === 'media') return v.map((m) => t(`media.${m}`)).join(', ');
+  if (field === 'termMonths') return t(`term.${v}`);
+  if (field === 'territory') return t(`territory.${v}`);
+  if (field === 'exclusive') return t(v ? 'yesno.yes' : 'yesno.no');
+  return String(v);
 }
 
 ForgeReconciler.render(

@@ -23,7 +23,7 @@ import {
   quote,
   endDate,
 } from './frontend/main-ui-kit/lib/rights';
-import { POLICY_ANSWERS, talentKey } from './frontend/main-ui-kit/lib/extras';
+import { POLICY_ANSWERS, talentKey, termChanges, addHistory } from './frontend/main-ui-kit/lib/extras';
 
 export const JOB_PREFIX = 'job:';
 export const RATE_CARD_KEY = 'settings:ratecard';
@@ -224,7 +224,17 @@ export function buildRecord(issue, request, rateCard, { grant, previous, account
     remindedFor: previous?.remindedFor || null,
     // What happened after the licence ended (see takedownState in extras.js).
     afterEnd: previous?.afterEnd || null,
+    // Who changed what, and when: saves that change nothing are not logged.
+    history: logSave(previous, request, grant, now, accountId),
     updatedAt: now,
     updatedBy: accountId || null,
   };
+}
+
+function logSave(previous, request, grant, at, by) {
+  const history = previous?.history || [];
+  const changes = termChanges(previous?.request, request);
+  const granting = grant && previous?.status !== 'granted';
+  if (!changes.length && !granting) return history;
+  return addHistory(history, { action: granting ? 'granted' : 'saved', at, by: by || null, changes });
 }

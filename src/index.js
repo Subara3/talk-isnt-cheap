@@ -39,7 +39,8 @@ import {
 } from './store';
 import { syncJobAndLinked, syncTalent, addNote, receiptLines, checksFor } from './sync';
 import { deliveryBlocker } from './frontend/main-ui-kit/lib/property';
-import { RATE_CARD_PRESETS } from './frontend/main-ui-kit/lib/extras';
+import { RATE_CARD_PRESETS, addHistory, talentKey, renewalOffer, takedownState } from './frontend/main-ui-kit/lib/extras';
+import { daysUntil } from './frontend/main-ui-kit/lib/rights';
 import { createSamples } from './samples';
 import { run as runExpiry } from './expiry';
 
@@ -163,6 +164,7 @@ resolver.define('reopenJob', async ({ payload, context }) => {
     ...job,
     status: 'draft',
     ...(renewal ? { afterEnd: { state: 'renewed', at: new Date().toISOString(), by: context.accountId }, remindedFor: null } : {}),
+    history: addHistory(job.history, { action: renewal ? 'renewed' : 'reopened', at: new Date().toISOString(), by: context.accountId }),
     updatedAt: new Date().toISOString(),
     updatedBy: context.accountId,
   };
@@ -184,6 +186,7 @@ resolver.define('confirmTakedown', async ({ context }) => {
   const record = {
     ...job,
     afterEnd: { state: 'removed', at: new Date().toISOString(), by: context.accountId },
+    history: addHistory(job.history, { action: 'takedown', at: new Date().toISOString(), by: context.accountId }),
     updatedAt: new Date().toISOString(),
     updatedBy: context.accountId,
   };
@@ -236,6 +239,19 @@ resolver.define('getJobsByIssueIds', async ({ payload }) => {
   if (!ids.length) return [];
   const jobs = (await Promise.all(ids.map(getJob))).filter(Boolean);
   return filterVisible(jobs);
+});
+
+/**
+ * Confluence macro "client licences": every recorded licence for one client
+ * (matched by name, case and spacing ignored), limited to the jobs the
+ * viewer can open in Jira.
+ */
+resolver.define('getClientJobs', async ({ payload }) => {
+  const client = String(payload?.client || '').trim().slice(0, 200);
+  if (!client) return { jobs: [] };
+  const key = talentKey(client);
+  const jobs = (await allJobs()).filter((j) => j.status === 'granted' && talentKey(j.request?.client || '') === key);
+  return { jobs: await filterVisible(jobs) };
 });
 
 // ---------------------------------------------------------------------------
@@ -326,3 +342,34 @@ export const handler = resolver.getDefinitions();
 // ---------------------------------------------------------------------------
 
 export const expiryHandler = () => runExpiry();
+
+/**
+ * Jira Automation action "Check voice usage rights".
+ * Input: a work item key (usually the smart value {{issue.key}}).
+ * Outputs, for the next steps of the rule: whether the job may be delivered,
+ * why not, the licence end date, days left, and the renewal fee when a
+ * renewal is due. Runs with the permissions of the rule's connection user.
+ */
+export async function checkRightsAction(payload) {
+  const key = String(payload?.issueKey || '').trim().toUpperCase();
+  if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(key)) {
+    return { errors: [{ message: `Talk Isn't Cheap: "${payload?.issueKey ?? ''}" is not a work item key.` }] };
+  }
+  let issue;
+  try {
+    issue = await fetchIssueAsUser(key);
+  } catch (e) {
+    return { errors: [{ message: `Talk Isn't Cheap: cannot open ${key} with this rule's connection.` }] };
+  }
+  const { job, blocker } = await summaryOf(issue.id);
+  const today = new Date().toISOString().slice(0, 10);
+  const offer = job ? renewalOffer(job, await getRateCard(), today) : null;
+  const state = job ? takedownState(job, today) : 'none';
+  return {
+    readyToDeliver: !blocker && state !== 'open',
+    status: !job ? 'noTerms' : state === 'open' ? 'endedNotClosed' : blocker || 'ready',
+    endDate: job?.endDate || '',
+    daysLeft: job?.endDate ? daysUntil(job.endDate, today) : null,
+    renewalFee: offer ? offer.fee : null,
+  };
+}

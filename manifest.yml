@@ -28,6 +28,52 @@ modules:
         i18n: app.summaryTitle
       label:
         i18n: app.summaryLabel
+  # Jira Automation: "Check voice usage rights" as a rule step, with outputs
+  # (readyToDeliver, status, endDate, daysLeft, renewalFee) for later steps.
+  automation:actionProvider:
+    - key: voice-rights-actions
+      actions:
+        - check-voice-rights
+  action:
+    - key: check-voice-rights
+      name: Check voice usage rights
+      function: check-rights-action
+      actionVerb: GET
+      description: Checks the recorded usage terms and AI consent of a voice job
+      config:
+        resource: main-ui-kit/entry-7
+        render: native
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: true
+          description: The voice job, usually {{issue.key}}
+      outputs:
+        readyToDeliver:
+          description: True when the terms are recorded and nothing blocks delivery
+          type: boolean
+          nullable: false
+        status:
+          description: ready, noTerms, endedNotClosed, or why delivery is blocked
+          type: string
+          nullable: false
+        endDate:
+          description: Licence end date (YYYY-MM-DD), empty for no end date
+          type: string
+          nullable: false
+        daysLeft:
+          description: Days until the licence ends (negative once ended)
+          type: integer
+          nullable: true
+        renewalFee:
+          description: Fee of a renewal on the same terms, when one is due
+          type: number
+          nullable: true
+      outputContext:
+        entityName: rights
+        outputType: OBJECT
+        outputDomain: voice
   # Dashboard gadget: licences ending, ended without a take-down, and renewals due.
   jira:dashboardGadget:
     - key: licences-gadget
@@ -51,6 +97,17 @@ modules:
         i18n: app.macroTitle
       description:
         i18n: app.macroDescription
+      icon: resource:icons;mic.svg
+      config: true
+    - key: client-licences-macro
+      resource: main-ui-kit/entry-6
+      resolver:
+        function: resolver
+      render: native
+      title:
+        i18n: app.clientMacroTitle
+      description:
+        i18n: app.clientMacroDescription
       icon: resource:icons;mic.svg
       config: true
   # Blocks a workflow transition (e.g. to "Delivered") until the usage terms
@@ -145,6 +202,8 @@ modules:
       handler: index.handler
     - key: expiry
       handler: index.expiryHandler
+    - key: check-rights-action
+      handler: index.checkRightsAction
 resources:
   - key: icons
     path: static/icons
@@ -156,6 +215,8 @@ resources:
       entry-3: jira-issue-context.jsx
       entry-4: confluence-macro.jsx
       entry-5: jira-dashboard-gadget.jsx
+      entry-6: confluence-client-macro.jsx
+      entry-7: automation-action-config.jsx
 permissions:
   scopes:
     # Forge Key-Value Storage for job records, the rate card and language preference.

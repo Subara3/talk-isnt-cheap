@@ -11,7 +11,9 @@
     "macroTitle": "Talk Isn't Cheap: usage rights",
     "macroDescription": "Shows the recorded usage terms and AI consent of a voice job",
     "gadgetTitle": "Talk Isn't Cheap: voice licences",
-    "gadgetDescription": "Licences ending soon, ended without a take-down, and renewals due"
+    "gadgetDescription": "Licences ending soon, ended without a take-down, and renewals due",
+    "clientMacroTitle": "Talk Isn't Cheap: client licences",
+    "clientMacroDescription": "Every voice licence a client holds, with its media, end date and AI consent"
   },
   "status": {
     "draft": "Draft",
@@ -348,5 +350,51 @@
     "state": "State",
     "daysLeft": "{days} days left",
     "none": "No licence needs attention."
+  },
+  "history": {
+    "title": "History of the terms",
+    "intro": "Every change to the terms and the AI consent, and who made it. Saves that change nothing are not listed.",
+    "when": "When",
+    "who": "Who",
+    "what": "What changed",
+    "change": "{field}: {from} → {to}",
+    "action": {
+      "saved": "Draft saved",
+      "granted": "Terms recorded",
+      "reopened": "Terms reopened",
+      "renewed": "Reopened for a renewal",
+      "takedown": "Take-down confirmed"
+    },
+    "field": {
+      "talent": "Talent",
+      "client": "Client",
+      "lines": "Lines",
+      "media": "Media",
+      "termMonths": "Term",
+      "startDate": "Start",
+      "territory": "Territory",
+      "exclusive": "Exclusive"
+    }
+  },
+  "talents": {
+    "tab": "By talent",
+    "intro": "Every recorded licence of one voice, and a statement you can send to the talent: where the voice is used, until when, and what was agreed about AI.",
+    "licences": "Licences",
+    "running": "Running",
+    "ai": "With an AI use allowed",
+    "earned": "Agreed fees",
+    "stateRunning": "Running",
+    "state_removed": "Taken down",
+    "state_renewed": "Being renewed",
+    "statementEn": "Statement for the talent (English)",
+    "statementJa": "Statement for the talent (Japanese)"
+  },
+  "clientMacro": {
+    "title": "Client voice licences",
+    "empty": "Edit this macro and enter the client name.",
+    "heading": "Voice licences held by {client}",
+    "intro": "What this client may use each recording for, until when, and what the talent agreed about AI. Read live from the rights ledger in Jira.",
+    "ended": "Ended {date}",
+    "none": "No recorded licences for this client that you can see."
   }
 }

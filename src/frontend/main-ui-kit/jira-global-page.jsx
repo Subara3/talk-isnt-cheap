@@ -36,6 +36,7 @@ import ForgeReconciler, {
   Tag,
   TagGroup,
   Text,
+  TextArea,
   Textfield,
   useProductContext,
   useTranslation,
@@ -43,7 +44,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke, requestJira } from '@forge/bridge';
 import { AI_STAGES, MEDIA, TERMS, TERRITORIES, daysUntil } from './lib/rights';
-import { CURRENCIES, POLICY_ANSWERS, RATE_CARD_PRESETS, takedownState, renewalOffer } from './lib/extras';
+import { CURRENCIES, POLICY_ANSWERS, RATE_CARD_PRESETS, takedownState, renewalOffer, jobsOfTalent, talentStatement, talentKey } from './lib/extras';
 import { LocaleRoot, fmt, formatMoney, valueOf } from './lib/ui';
 
 const statStyle = xcss({
@@ -398,6 +399,89 @@ function SampleJobs({ t, onCreated }) {
   );
 }
 
+/**
+ * One voice at a time: every recorded licence of a talent, and a statement
+ * the agency can send to the talent (English and Japanese).
+ */
+function Talents({ t, jobs, locale, siteUrl }) {
+  const names = [...new Map(
+    jobs.filter((j) => j.status === 'granted').map((j) => j.request.talent || j.talentName).filter(Boolean).map((n) => [talentKey(n), n])
+  ).values()].sort();
+  const [name, setName] = useState(names[0] || null);
+  if (!names.length) return <Text>{t('ledger.empty')}</Text>;
+  const now = today();
+  const mine = jobsOfTalent(jobs, name);
+  const running = mine.filter((j) => takedownState(j, now) === 'none').length;
+  const aiAllowed = mine.filter((j) => AI_STAGES.some((s) => j.request.ai[s] === 'allow')).length;
+  const currency = mine[0]?.quote?.currency || 'USD';
+  const earned = mine.reduce((sum, j) => sum + (j.quote?.total || 0), 0);
+  return (
+    <Stack space="space.200">
+      <Text>{t('talents.intro')}</Text>
+      <Box xcss={xcss({ maxWidth: '360px' })}>
+        <Label labelFor="talent-pick">{t('ledger.talent')}</Label>
+        <Select
+          inputId="talent-pick"
+          options={names.map((n) => ({ label: n, value: n }))}
+          value={{ label: name, value: name }}
+          onChange={(o) => setName(o?.value || names[0])}
+        />
+      </Box>
+      <Inline space="space.200" shouldWrap>
+        <Stat label={t('talents.licences')} value={mine.length} />
+        <Stat label={t('talents.running')} value={running} />
+        <Stat label={t('talents.ai')} value={aiAllowed} />
+        <Stat label={t('talents.earned')} value={formatMoney(earned, currency, locale)} />
+      </Inline>
+      <DynamicTable
+        head={{
+          cells: [
+            { key: 'job', content: t('ledger.job') },
+            { key: 'client', content: t('ledger.client') },
+            { key: 'media', content: t('ledger.media') },
+            { key: 'ends', content: t('ledger.ends') },
+            { key: 'ai', content: `AI (${AI_STAGES.map((s) => t(`aiShort.${s}`)).join(' / ')})` },
+            { key: 'state', content: t('gadget.state') },
+          ],
+        }}
+        rows={mine.map((j) => {
+          const st = takedownState(j, now);
+          return {
+            key: j.issueId,
+            cells: [
+              { key: 'job', content: <JobLink job={j} siteUrl={siteUrl} /> },
+              { key: 'client', content: j.request.client },
+              { key: 'media', content: j.request.media.map((m) => t(`media.${m}`)).join(', ') },
+              { key: 'ends', content: j.request.termMonths === 0 ? t('term.0') : j.endDate },
+              {
+                key: 'ai',
+                content: (
+                  <Inline space="space.050">
+                    {AI_STAGES.map((s) => (
+                      <Lozenge key={s} appearance={aiAppearance(j.request.ai[s])}>{t(`ai.${j.request.ai[s]}`)}</Lozenge>
+                    ))}
+                  </Inline>
+                ),
+              },
+              {
+                key: 'state',
+                content:
+                  st === 'none' ? <Lozenge appearance="success">{t('talents.stateRunning')}</Lozenge>
+                  : st === 'open' ? <Lozenge appearance="removed">{t('takedown.stateOpen')}</Lozenge>
+                  : <Lozenge>{t(`talents.state_${st}`)}</Lozenge>,
+              },
+            ],
+          };
+        })}
+      />
+      <Label labelFor="statement-en">{t('talents.statementEn')}</Label>
+      <TextArea id="statement-en" value={talentStatement(name, jobs, 'en', (n, c) => formatMoney(n, c, 'en-US'), now)} isReadOnly resize="auto" minimumRows={10} />
+      <Label labelFor="statement-ja">{t('talents.statementJa')}</Label>
+      <TextArea id="statement-ja" value={talentStatement(name, jobs, 'ja', (n, c) => formatMoney(n, c, 'ja-JP'), now)} isReadOnly resize="auto" minimumRows={10} />
+    </Stack>
+  );
+}
+
 function Ledger({ languageButton }) {
   const { ready, t, locale } = useTranslation();
   const context = useProductContext();
@@ -545,6 +629,7 @@ function Ledger({ languageButton }) {
           <Tab>{t('ledger.tabAll')}</Tab>
           <Tab>{t('ledger.tabExpiring')}</Tab>
           <Tab>{t('ledger.tabAi')}</Tab>
+          <Tab>{t('talents.tab')}</Tab>
           <Tab>{t('ledger.tabJql')}</Tab>
           <Tab>{t('ledger.tabPolicies')}</Tab>
           <Tab>{t('ledger.tabCard')}</Tab>
@@ -593,6 +678,11 @@ function Ledger({ languageButton }) {
               rows={aiRows}
               emptyView={<Text>{t('ledger.empty')}</Text>}
             />
+          </Box>
+        </TabPanel>
+        <TabPanel>
+          <Box xcss={xcss({ paddingTop: 'space.200', width: '100%' })}>
+            <Talents t={t} jobs={data.jobs} locale={locale} siteUrl={context?.siteUrl} />
           </Box>
         </TabPanel>
         <TabPanel>

@@ -8,6 +8,8 @@
  *   E. licenceText()         a licence confirmation to send to the client
  *   F. RATE_CARD_PRESETS     example rates per currency
  *   G. renewalOffer()        price a renewal before a licence runs out
+ *   H. termChanges()         what changed between two versions of the terms (history)
+ *   I. talentStatement()     every licence of one voice, as a statement for the talent
  *
  * Like rights.js, nothing here talks to Forge or the network, so the same
  * rules run in the panel, in the backend (issue property and validator) and
@@ -423,4 +425,114 @@ export function renewalOffer(record, card, today, signals = [], refusedStages = 
     currency: card.currency,
     wider,
   };
+}
+
+// ---------------------------------------------------------------------------
+// H. History of the terms
+// ---------------------------------------------------------------------------
+
+/** How many history entries a job keeps (oldest are dropped). */
+export const HISTORY_LIMIT = 40;
+
+const TERM_FIELDS = ['talent', 'client', 'lines', 'media', 'termMonths', 'startDate', 'territory', 'exclusive'];
+
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const sorted = (m) => (Array.isArray(m) ? [...m].sort() : m);
+
+/**
+ * The fields that differ between two versions of a request, AI answers
+ * included (as `ai.<stage>`). A first save has no previous request: every
+ * answered field counts as a change from nothing.
+ *
+ * @returns {{field:string, from:any, to:any}[]}
+ */
+export function termChanges(before, after) {
+  const b = before || {};
+  const a = after || {};
+  const out = [];
+  for (const f of TERM_FIELDS) {
+    const from = f === 'media' ? sorted(b[f]) : b[f];
+    const to = f === 'media' ? sorted(a[f]) : a[f];
+    if (!same(from, to)) out.push({ field: f, from: from ?? null, to: to ?? null });
+  }
+  for (const s of AI_STAGES) {
+    const from = b.ai?.[s] ?? null;
+    const to = a.ai?.[s] ?? null;
+    if (!same(from, to)) out.push({ field: `ai.${s}`, from, to });
+  }
+  return out;
+}
+
+/**
+ * Append one entry to a record's history.
+ * @param {object[]} history existing entries (oldest first)
+ * @param {{action:string, at:string, by:string|null, changes?:object[]}} entry
+ */
+export function addHistory(history, entry) {
+  const next = [...(history || []), { changes: [], ...entry }];
+  return next.slice(-HISTORY_LIMIT);
+}
+
+// ---------------------------------------------------------------------------
+// I. Statement for the talent
+// ---------------------------------------------------------------------------
+
+const STATEMENT = {
+  en: {
+    title: 'Where your voice is licensed',
+    intro: (name, date) => `Statement for ${name}, as of ${date}.`,
+    none: 'No recorded licences.',
+    running: 'running',
+    ended: 'ended, take-down not confirmed yet',
+    removed: 'ended, taken down',
+    renewed: 'ended, being renewed',
+    until: 'until',
+    perpetual: 'no end date',
+    ai: 'AI',
+    fee: 'Fee',
+    footer: 'If you see a use you did not agree to, tell the agency: it can be checked against the recorded terms.',
+  },
+  ja: {
+    title: 'あなたの声の使用許諾',
+    intro: (name, date) => `${name} さんへの明細（${date} 時点）`,
+    none: '記録された使用許諾はありません。',
+    running: '使用中',
+    ended: '期限切れ・取り下げ未確認',
+    removed: '期限切れ・取り下げ済み',
+    renewed: '期限切れ・更新の手続き中',
+    until: 'まで',
+    perpetual: '期限なし',
+    ai: 'AI',
+    fee: '報酬',
+    footer: '同意していない使われ方を見つけたら事務所に知らせてください。記録された条件と照らし合わせます。',
+  },
+};
+
+/** Recorded jobs of one talent (matched like the AI policy, by name). */
+export function jobsOfTalent(jobs, name) {
+  const key = talentKey(name);
+  return (jobs || []).filter((j) => j.status === 'granted' && talentKey(j.request?.talent || j.talentName || '') === key);
+}
+
+/**
+ * Every recorded licence of one voice, as plain text the agency can send to
+ * the talent: who uses the voice, where, until when, and the AI answers.
+ */
+export function talentStatement(name, jobs, lang, money, today) {
+  const x = STATEMENT[lang] || STATEMENT.en;
+  const t = TEXT[lang] || TEXT.en;
+  const mine = jobsOfTalent(jobs, name).sort((a, b) => (a.endDate || '9999') < (b.endDate || '9999') ? -1 : 1);
+  const lines = [x.title, x.intro(name, today), ''];
+  if (!mine.length) lines.push(x.none);
+  for (const j of mine) {
+    const r = j.request || {};
+    const state = takedownState(j, today);
+    const status = state === 'none' ? x.running : x[state === 'open' ? 'ended' : state];
+    const end = r.termMonths === 0 ? x.perpetual : lang === 'ja' ? `${j.endDate} ${x.until}` : `${x.until} ${j.endDate}`;
+    lines.push(`- ${r.client || '—'} (${j.issueKey}): ${(r.media || []).map((m) => t.media_[m] || m).join(', ')} · ${t.territory_[r.territory] || '—'} · ${end} · ${status}`);
+    lines.push(`  ${x.ai}: ${AI_STAGES.map((s) => `${t.stage_[s]}: ${t.answer_[r.ai?.[s] || 'unset']}`).join(' / ')}`);
+    lines.push(`  ${x.fee}: ${money(j.quote?.total || 0, j.quote?.currency || 'USD')}`);
+  }
+  lines.push('', x.footer);
+  return lines.join('\n');
 }

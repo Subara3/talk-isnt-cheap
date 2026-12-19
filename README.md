@@ -35,6 +35,12 @@ Built on Atlassian Forge for Codegeist 2026 (Apps for Specialized Industries).
 
 **Renewals**: from 60 days before a licence ends (or after it ended, until someone records a take-down), the panel offers a renewal and drafts it for the client. A renewal licenses the same recording again, so it is priced without a new session fee. When the client's teams already use the recording outside the terms, a second, wider renewal covers those uses too, still without AI uses the talent refused. The daily reminder includes the renewal price, and the ledger shows what the renewals due are worth.
 
+**Client licences (Confluence macro)**: insert "Talk Isn't Cheap: client licences" on a client's account page and enter the client name. The page lists every licence that client holds: talent, media, territory, end date and AI consent, read live and limited to the jobs the viewer can open in Jira.
+
+**History of the terms**: every change to the terms and the AI consent is kept with who made it and when (draft saved, terms recorded, reopened, renewed, take-down confirmed, and each field that changed from what to what). Saves that change nothing are not listed. The panel shows it at the bottom.
+
+**Jira Automation action**: "Check voice usage rights" is a step you can add to any Automation rule. Give it a work item key (usually `{{issue.key}}`); later steps can use the result as smart values: whether the job is ready to deliver, why not, the licence end date, days left and the renewal fee. For example: when a job moves to "Delivered", check the rights and comment or notify if it is not ready; or every Monday, send the client the renewal fee for jobs ending within 30 days.
+
 **Dashboard gadget**: "Talk Isn't Cheap: voice licences" puts licences ending in 60 days, licences that ended with nobody confirming the take-down, and the value of renewals due on any Jira dashboard.
 
 **In the work item sidebar (issue context)**: the delivery check and key terms, visible without opening the panel.
@@ -61,6 +67,7 @@ Fields: `voiceStatus`, `voiceTalent`, `voiceClient`, `voiceMedia`, `voiceTerrito
 - Every recorded job: talent, client, media, territory, end date, exclusivity, AI consent, total.
 - Expiring soon (next 60 days, or already ended), with what happened after the end date, and a button for administrators to post the reminders now.
 - AI consent by talent and stage.
+- By talent: every recorded licence of one voice, with how many are running, AI uses allowed and agreed fees, and a statement to send to the talent in English and Japanese (where the voice is used, until when, and what was agreed about AI).
 - Search in Jira: ready-made JQL searches.
 - Talent AI policies: each talent's standing answer for each AI stage.
 - Rate card editor (Jira administrators only), in USD, EUR, GBP or JPY, with example fees for each currency. Past prices are only compared within the same currency.
@@ -82,7 +89,9 @@ The interface is in English and Japanese, with a switch on every screen.
    - To see "Where this recording went" across spaces, choose a second project as the **other team's space** when adding the samples: the client's marketing work that reuses the onboarding narration goes there.
 5. To see Confluence pages on the trail, link a Confluence page (for example a campaign brief) to the client's marketing work item with **Link → Confluence page**. To show a job's terms on a page, insert the **Talk Isn't Cheap: usage rights** macro and enter the job's key.
 6. To see the licences on a dashboard, open a Jira dashboard, choose **Add gadget** and add **Talk Isn't Cheap: voice licences**.
-7. Optional, in a company-managed project: **Project settings → Workflows → Edit**, select the transition to Done, add the rule **Talk Isn't Cheap: usage terms recorded** under "Validate details", and update the workflow.
+7. Optional: on a client's Confluence page, insert **Talk Isn't Cheap: client licences** and enter the client name (for example Northwind Foods).
+8. Optional: in **Project settings → Automation**, create a rule and add the action **Check voice usage rights** with `{{issue.key}}`.
+9. Optional, in a company-managed project: **Project settings → Workflows → Edit**, select the transition to Done, add the rule **Talk Isn't Cheap: usage terms recorded** under "Validate details", and update the workflow.
 
 ## Data and permissions
 

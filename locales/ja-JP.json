@@ -11,7 +11,9 @@
     "macroTitle": "Talk Isn't Cheap：使用条件",
     "macroDescription": "声の仕事に記録した使用条件とAI同意を表示します",
     "gadgetTitle": "Talk Isn't Cheap：声の使用期限",
-    "gadgetDescription": "期限が近い・切れたままの使用許諾と、更新の見込み"
+    "gadgetDescription": "期限が近い・切れたままの使用許諾と、更新の見込み",
+    "clientMacroTitle": "Talk Isn't Cheap：依頼主の使用許諾",
+    "clientMacroDescription": "依頼主が持っている声の使用許諾を、媒体・期限・AIへの同意つきで一覧にします"
   },
   "status": {
     "draft": "下書き",
@@ -348,5 +350,51 @@
     "state": "状態",
     "daysLeft": "あと{days}日",
     "none": "対応が必要な使用許諾はありません。"
+  },
+  "history": {
+    "title": "条件の変更履歴",
+    "intro": "使用条件とAIへの同意を、いつ誰がどう変えたか。何も変えずに保存したときは載りません。",
+    "when": "日時",
+    "who": "変更した人",
+    "what": "変わったこと",
+    "change": "{field}：{from} → {to}",
+    "action": {
+      "saved": "下書きを保存",
+      "granted": "条件を記録",
+      "reopened": "条件を開き直し",
+      "renewed": "更新のため開き直し",
+      "takedown": "取り下げを確認"
+    },
+    "field": {
+      "talent": "声優",
+      "client": "依頼主",
+      "lines": "行数",
+      "media": "媒体",
+      "termMonths": "期間",
+      "startDate": "開始日",
+      "territory": "地域",
+      "exclusive": "独占"
+    }
+  },
+  "talents": {
+    "tab": "声優ごと",
+    "intro": "声優ひとりぶんの使用許諾の一覧と、本人に送れる明細です。どこで、いつまで使われるか、AIについて何に同意したかがわかります。",
+    "licences": "使用許諾",
+    "running": "使用中",
+    "ai": "AI利用を許可",
+    "earned": "合意した報酬",
+    "stateRunning": "使用中",
+    "state_removed": "取り下げ済み",
+    "state_renewed": "更新の手続き中",
+    "statementEn": "声優への明細（英語）",
+    "statementJa": "声優への明細（日本語）"
+  },
+  "clientMacro": {
+    "title": "依頼主の使用許諾",
+    "empty": "マクロを編集して依頼主の名前を入れてください。",
+    "heading": "{client} の使用許諾",
+    "intro": "この依頼主が録音を何に、いつまで使えるか、AIについて声優が何に同意したか。Jiraの権利台帳から読み込んでいます。",
+    "ended": "{date} に期限切れ",
+    "none": "この依頼主について、あなたが見られる使用許諾はありません。"
   }
 }
