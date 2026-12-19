@@ -107,6 +107,7 @@ The interface is in English and Japanese, with a switch on every screen.
 ## Data and permissions
 
 - Runs on Atlassian: there is no egress. Job records, talents' AI policies, the rate card and the language preference are stored in Forge Key-Value Storage.
+- Teamwork Graph connector (optional): when an admin connects it (Atlassian Administration → the site → Connected apps → Talk Isn't Cheap → Connections → Teamwork Graph connectors → Connect; Rovo must be on for the site), each recorded licence is written to Teamwork Graph as a document linked to its work item. Its permissions list only the person who recorded the terms and the assignee, and it carries no fees.
 - Teamwork Graph is read from the browser, as the current user, so results are permission-filtered: curated queries, plus four persisted Cypher queries registered for this app. See [docs/teamwork-graph-queries.md](docs/teamwork-graph-queries.md).
 - Exclusivity clashes are found over every record, so a clash blocks delivery even when the user cannot see the other client's work item; the panel then shows the clash without that work item's key or client.
 - The backend checks, as the current user, that they can see a work item before reading or changing anything stored about it. The ledger only lists jobs the viewer can see.

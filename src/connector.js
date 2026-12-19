@@ -30,12 +30,10 @@ export const getConnection = () => kvs.get(CONNECTION_KEY);
 /** Result of the last ingestion: { at, sent, accepted, rejected, error }. */
 export const getConnectorStatus = () => kvs.get(STATUS_KEY);
 
-let siteUrlCache = null;
+/** The site's base URL. Not cached: a warm instance can serve another site next. */
 async function siteUrl() {
-  if (siteUrlCache) return siteUrlCache;
   const res = await api.asApp().requestJira(route`/rest/api/3/serverInfo`);
-  siteUrlCache = res.ok ? (await res.json()).baseUrl : '';
-  return siteUrlCache;
+  return res.ok ? (await res.json()).baseUrl : '';
 }
 
 /** Short plain-text description of the terms (no fees: keep it to the rights). */
