@@ -53,6 +53,7 @@ import {
   licencePageTitle,
   licencePageBody,
   historyOf,
+  cardFor,
 } from './frontend/main-ui-kit/lib/extras';
 import { daysUntil } from './frontend/main-ui-kit/lib/rights';
 import { translator, money } from './text';
@@ -153,7 +154,10 @@ resolver.define('saveJob', async ({ payload, context }) => {
   const issueId = context.extension.issue.id;
   const issue = await fetchIssueAsUser(issueId);
   const previous = await getJob(issueId);
-  const record = buildRecord(issue, cleanRequest(payload.request), await getRateCard(), {
+  const request = cleanRequest(payload.request);
+  // The talent's own session fee and fee per line, when their policy sets them.
+  const [card, policies] = await Promise.all([getRateCard(), allPolicies()]);
+  const record = buildRecord(issue, request, cardFor(card, policies, request.talent), {
     grant: Boolean(payload.grant),
     previous,
     accountId: context.accountId,
@@ -274,8 +278,8 @@ resolver.define('getClientJobs', async ({ payload }) => {
 // ---------------------------------------------------------------------------
 
 resolver.define('listJobs', async () => {
-  const [jobs, rateCard, admin] = await Promise.all([allJobs(), getRateCard(), isJiraAdmin()]);
-  return { jobs: await filterVisible(jobs), rateCard, isAdmin: admin };
+  const [jobs, rateCard, admin, policies] = await Promise.all([allJobs(), getRateCard(), isJiraAdmin(), allPolicies()]);
+  return { jobs: await filterVisible(jobs), rateCard, isAdmin: admin, policies };
 });
 
 resolver.define('saveRateCard', async ({ payload }) => {
@@ -308,7 +312,9 @@ resolver.define('listPolicies', async () => ({ policies: await allPolicies(), is
 resolver.define('savePolicy', async ({ payload, context }) => {
   const key = talentKey(payload?.policy?.name);
   const previous = (await allPolicies()).find((p) => talentKey(p.name) === key) || null;
-  const policy = await savePolicy(payload.policy, context.accountId);
+  // Prices are for administrators: anyone else keeps the talent's rates as they were.
+  const admin = await isJiraAdmin();
+  const policy = await savePolicy({ ...payload.policy, rates: admin ? payload.policy?.rates : previous?.rates }, context.accountId);
   const withdrawn = await recordWithdrawal(previous, policy, context.accountId);
   await syncTalent(policy.name);
   // Only report the jobs the user can open; the notes are on every affected job.
@@ -588,7 +594,8 @@ export async function checkRightsAction(payload) {
   if (found.error) return { errors: [{ message: found.error }] };
   const { job, blocker } = await summaryOf(found.issue.id);
   const today = new Date().toISOString().slice(0, 10);
-  const offer = job ? renewalOffer(job, await getRateCard(), today) : null;
+  const [card, policies] = await Promise.all([getRateCard(), allPolicies()]);
+  const offer = job ? renewalOffer(job, cardFor(card, policies, job.request?.talent), today) : null;
   const state = job ? takedownState(job, today) : 'none';
   return {
     readyToDeliver: !blocker && state !== 'open',
@@ -610,8 +617,8 @@ export async function draftRenewalAction(payload) {
   if (found.error) return { errors: [{ message: found.error }] };
   const job = await getJob(found.issue.id);
   const today = new Date().toISOString().slice(0, 10);
-  const card = await getRateCard();
-  const offer = job ? renewalOffer(job, card, today) : null;
+  const [card, policies] = await Promise.all([getRateCard(), allPolicies()]);
+  const offer = job ? renewalOffer(job, cardFor(card, policies, job.request?.talent), today) : null;
   const lang = String(payload?.language || '').toLowerCase().startsWith('ja') ? 'ja' : 'en';
   return {
     due: Boolean(offer),

@@ -25,7 +25,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { daysUntil } from './lib/rights';
-import { renewalOffer, takedownState } from './lib/extras';
+import { renewalOffer, takedownState, cardFor } from './lib/extras';
 import { LocaleRoot, fmt, formatMoney } from './lib/ui';
 
 const statStyle = xcss({
@@ -61,7 +61,7 @@ function Gadget() {
     const now = new Date().toISOString().slice(0, 10);
     const rows = data.jobs
       .filter((j) => j.status === 'granted')
-      .map((j) => ({ ...j, days: daysUntil(j.endDate, now), after: takedownState(j, now), renewal: renewalOffer(j, data.rateCard, now) }));
+      .map((j) => ({ ...j, days: daysUntil(j.endDate, now), after: takedownState(j, now), renewal: renewalOffer(j, cardFor(data.rateCard, data.policies, j.request?.talent), now) }));
     const attention = rows
       .filter((j) => j.renewal || j.after === 'open')
       .sort((a, b) => (a.days ?? 9999) - (b.days ?? 9999));

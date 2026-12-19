@@ -80,7 +80,7 @@ Fields: `voiceStatus`, `voiceTalent`, `voiceClient`, `voiceMedia`, `voiceTerrito
 - AI consent by talent and stage.
 - By talent: every recorded licence of one voice, with how many are running, AI uses allowed and agreed fees, and a statement to send to the talent in English and Japanese (where the voice is used, until when, and what was agreed about AI).
 - Search in Jira: ready-made JQL searches.
-- Talent AI policies: each talent's standing answer for each AI stage.
+- Talent AI policies: each talent's standing answer for each AI stage, and optionally their own session fee and fee per line (administrators only). Blank fees use the agency rate card. Quotes, renewals, extra-use prices and the Automation renewal fee use the talent's fees; a recorded job keeps its agreed fee, and the panel shows both when today's rates give a different price.
 - Rate card editor (Jira administrators only), in USD, EUR, GBP or JPY, with example fees for each currency. Past prices are only compared within the same currency.
 - Sample jobs (Jira administrators only): adds ten example jobs and three talents' AI policies to a project.
 

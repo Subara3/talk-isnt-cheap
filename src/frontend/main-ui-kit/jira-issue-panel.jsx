@@ -90,6 +90,7 @@ import {
   exclusivityClashes,
   licenceText,
   historyOf,
+  cardFor,
 } from './lib/extras';
 import { LocaleRoot, fmt, formatMoney, missingKey, valueOf } from './lib/ui';
 
@@ -287,7 +288,9 @@ function Panel({ languageButton }) {
 
   // Everything below is derived from the form, so it updates as the user types.
   const missing = useMemo(() => missingFields(request), [request]);
-  const q = useMemo(() => (rateCard ? quote(request, rateCard) : null), [request, rateCard]);
+  // The talent's own session fee and fee per line, when their policy sets them.
+  const card = useMemo(() => cardFor(rateCard, policies, request.talent), [rateCard, policies, request.talent]);
+  const q = useMemo(() => (card ? quote(request, card) : null), [request, card]);
   const warnings = useMemo(() => termWarnings(request), [request]);
   const commentSignals = useMemo(() => uncoveredSignals(request, graph.comments), [request, graph.comments]);
   // The same scan over the work that uses this recording in other spaces.
@@ -332,8 +335,8 @@ function Panel({ languageButton }) {
     return [...out];
   }, [policy, graph.linkedGrants, request.talent]);
   const extra = useMemo(
-    () => (rateCard ? extraUse(request, signals, rateCard, refusedStages) : null),
-    [request, signals, rateCard, refusedStages]
+    () => (card ? extraUse(request, signals, card, refusedStages) : null),
+    [request, signals, card, refusedStages]
   );
 
   if (!ready || loading || !context) return <Spinner />;
@@ -460,7 +463,7 @@ function Panel({ languageButton }) {
   };
 
   // C2. Renewal: offered before the licence runs out, priced without a new session.
-  const renewal = granted && rateCard ? renewalOffer(job, rateCard, today, signals, refusedStages) : null;
+  const renewal = granted && card ? renewalOffer(job, card, today, signals, refusedStages) : null;
   const renewalMessage =
     renewal &&
     renewalLetter(
@@ -905,6 +908,14 @@ function Panel({ languageButton }) {
         <Box xcss={sectionStyle}>
           <Heading size="small">{t('quote.title')}</Heading>
           {!q.complete && <Text>{t('quote.incomplete')}</Text>}
+          {card?.talentRate && (
+            <Text>{fmt(t('rates.inQuote'), { name: card.talentRate, session: money(card.sessionBase), line: money(card.perLine) })}</Text>
+          )}
+          {granted && job.quote && Math.abs((job.quote.total || 0) - q.total) >= 0.01 && (
+            <SectionMessage appearance="information">
+              <Text>{fmt(t('rates.agreedDiffers'), { agreed: formatMoney(job.quote.total, job.quote.currency, locale), now: money(q.total) })}</Text>
+            </SectionMessage>
+          )}
           <DynamicTable
             rows={[
               ['session', q.session],

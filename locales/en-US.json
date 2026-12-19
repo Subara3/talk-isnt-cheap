@@ -436,5 +436,17 @@
     "stages": "Withdrawn",
     "search": "AI consent withdrawn, not closed",
     "savedTitleOne": "Consent withdrawn on 1 recorded job"
+  },
+  "rates": {
+    "column": "Own rates",
+    "session": "Session",
+    "line": "Per line",
+    "agency": "Agency rate card",
+    "intro": "The talent's own session fee and fee per line, in the agency's currency. Leave blank to use the agency rate card. Quotes, renewals, extra-use prices and the Automation renewal fee use them; media, term, territory and AI multipliers stay the agency's.",
+    "adminOnly": "Only Jira administrators can set a talent's own rates.",
+    "sessionLabel": "Session fee ({currency})",
+    "lineLabel": "Fee per line ({currency})",
+    "inQuote": "Priced at {name}'s own rates: session {session}, per line {line}.",
+    "agreedDiffers": "The fee agreed when the terms were recorded was {agreed}. At today's rates the same terms come to {now}. The agreed fee does not change; save the terms again only if the client agrees to the new price."
   }
 }

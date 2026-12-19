@@ -412,6 +412,27 @@ export function licencePageBody(record, money, issueUrl) {
   ].join('');
 }
 
+/**
+ * The rate card for one talent: the agency's card, with the talent's own
+ * session fee and fee per line when their policy sets them (in the agency's
+ * currency). Everything else (media, term, territory, AI) stays the agency's.
+ * @returns {object} card, with `talentRate` set to the talent's name when used
+ */
+export function cardFor(card, policies, talent) {
+  if (!card) return card;
+  const key = talentKey(talent);
+  const p = key ? (policies || []).find((x) => talentKey(x.name) === key) : null;
+  const r = p?.rates || {};
+  const ok = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  if (!ok(r.sessionBase) && !ok(r.perLine)) return card;
+  return {
+    ...card,
+    sessionBase: ok(r.sessionBase) ? r.sessionBase : card.sessionBase,
+    perLine: ok(r.perLine) ? r.perLine : card.perLine,
+    talentRate: p.name,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // F. Example rates per currency
 // ---------------------------------------------------------------------------

@@ -11,10 +11,10 @@
  */
 import api, { route } from '@forge/api';
 import { kvs } from '@forge/kvs';
-import { allJobs, putJob, getRateCard, JOB_PREFIX } from './store';
+import { allJobs, putJob, getRateCard, allPolicies, JOB_PREFIX } from './store';
 import { addNote } from './sync';
 import { daysUntil } from './frontend/main-ui-kit/lib/rights';
-import { takedownState, renewalOffer } from './frontend/main-ui-kit/lib/extras';
+import { takedownState, renewalOffer, cardFor } from './frontend/main-ui-kit/lib/extras';
 
 const REMIND_DAYS = 30;
 
@@ -27,7 +27,7 @@ const REMIND_DAYS = 30;
  */
 export async function run() {
   const today = new Date().toISOString().slice(0, 10);
-  const [jobs, card] = await Promise.all([allJobs().then(dropDeleted), getRateCard()]);
+  const [jobs, card, policies] = await Promise.all([allJobs().then(dropDeleted), getRateCard(), allPolicies()]);
   let reminded = 0;
 
   for (const job of jobs) {
@@ -44,7 +44,7 @@ export async function run() {
     if (ended && takedownState(job, today) !== 'open') continue; // already handled
 
     // The same renewal the panel offers (same terms, no new session fee).
-    const offer = renewalOffer(job, card, today);
+    const offer = renewalOffer(job, cardFor(card, policies, job.request?.talent), today);
     const renewalLine = offer
       ? `Renewal on the same terms for ${offer.termMonths} months: ${offer.fee.toFixed(2)} ${offer.currency}. The panel has the offer ready to send.`
       : null;

@@ -142,6 +142,17 @@ function policyStorageKey(name) {
   return `${POLICY_PREFIX}${ascii}-${h.toString(16)}`;
 }
 
+/** A talent's own session fee and fee per line; blank or invalid = the agency's rate. */
+function cleanRates(raw) {
+  const num = (v) => {
+    if (v === null || v === undefined || v === '') return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 && n < 1e9 ? Math.round(n * 100) / 100 : null;
+  };
+  const rates = { sessionBase: num(raw?.sessionBase), perLine: num(raw?.perLine) };
+  return rates.sessionBase === null && rates.perLine === null ? null : rates;
+}
+
 /** Validate a policy coming from the browser and store it. */
 export async function savePolicy(raw, accountId) {
   const name = String(raw?.name || '').trim().slice(0, 200);
@@ -153,6 +164,7 @@ export async function savePolicy(raw, accountId) {
     name,
     ai,
     note: String(raw?.note || '').slice(0, 500),
+    rates: cleanRates(raw?.rates),
     updatedAt: new Date().toISOString(),
     updatedBy: accountId || null,
   };

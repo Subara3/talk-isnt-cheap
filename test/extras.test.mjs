@@ -258,3 +258,17 @@ test('historyOf adds the first entry for records saved before the history', asyn
   assert.equal(historyOf(n).length, 1);
   assert.deepEqual(historyOf({}), []);
 });
+
+test('cardFor uses the talent\'s own session fee and fee per line', async () => {
+  const { cardFor } = await import('../src/frontend/main-ui-kit/lib/extras.js');
+  const { DEFAULT_RATE_CARD, quote } = await import('../src/frontend/main-ui-kit/lib/rights.js');
+  const policies = [{ name: 'Aoi Mori', rates: { sessionBase: 300, perLine: null } }, { name: 'Ken Hayashi', ai: {} }];
+  const c = cardFor(DEFAULT_RATE_CARD, policies, ' aoi  mori ');
+  assert.equal(c.sessionBase, 300);
+  assert.equal(c.perLine, DEFAULT_RATE_CARD.perLine);
+  assert.equal(c.talentRate, 'Aoi Mori');
+  assert.equal(cardFor(DEFAULT_RATE_CARD, policies, 'Ken Hayashi'), DEFAULT_RATE_CARD);
+  assert.equal(cardFor(DEFAULT_RATE_CARD, policies, ''), DEFAULT_RATE_CARD);
+  const req = { lines: 10, media: ['web'], termMonths: 12, territory: 'local', ai: {} };
+  assert.ok(quote(req, c).total > quote(req, DEFAULT_RATE_CARD).total);
+});

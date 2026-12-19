@@ -44,7 +44,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke, requestJira } from '@forge/bridge';
 import { AI_STAGES, MEDIA, TERMS, TERRITORIES, daysUntil } from './lib/rights';
-import { CURRENCIES, POLICY_ANSWERS, RATE_CARD_PRESETS, takedownState, renewalOffer, jobsOfTalent, talentStatement, talentKey } from './lib/extras';
+import { CURRENCIES, POLICY_ANSWERS, RATE_CARD_PRESETS, takedownState, renewalOffer, jobsOfTalent, talentStatement, talentKey, cardFor } from './lib/extras';
 import { LocaleRoot, fmt, formatMoney, valueOf } from './lib/ui';
 
 const statStyle = xcss({
@@ -201,23 +201,24 @@ function JqlSearches({ t, siteUrl }) {
  * AI stage; the panel applies it to every new job and flags jobs that allow
  * what the talent refuses (the workflow validator then blocks delivery).
  */
-function Policies({ t, siteUrl }) {
+function Policies({ t, siteUrl, locale, currency, onChanged }) {
   const [list, setList] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [form, setForm] = useState({ name: '', ai: { training: 'ask', generation: 'ask', use: 'ask' }, note: '' });
+  const emptyForm = () => ({ name: '', ai: { training: 'ask', generation: 'ask', use: 'ask' }, note: '', rates: { sessionBase: '', perLine: '' } });
+  const [form, setForm] = useState(emptyForm());
   const [formKey, setFormKey] = useState(0); // redraws the uncontrolled text fields
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const [withdrawal, setWithdrawal] = useState(null); // result of the last save
 
-  const load = () => invoke('listPolicies').then((r) => { setList(r.policies); setIsAdmin(r.isAdmin); }).catch((e) => setMsg({ appearance: 'error', text: e.message }));
+  const load = () => invoke('listPolicies').then((r) => { setList(r.policies); setIsAdmin(r.isAdmin); onChanged?.(r.policies); }).catch((e) => setMsg({ appearance: 'error', text: e.message }));
   useEffect(() => {
     load();
   }, []);
 
   const options = POLICY_ANSWERS.map((v) => ({ label: t(`policy.${v}`), value: v }));
   const edit = (p) => {
-    setForm({ name: p.name, ai: { ...p.ai }, note: p.note || '' });
+    setForm({ name: p.name, ai: { ...p.ai }, note: p.note || '', rates: { sessionBase: p.rates?.sessionBase ?? '', perLine: p.rates?.perLine ?? '' } });
     setFormKey((k) => k + 1);
   };
   const save = async () => {
@@ -227,7 +228,7 @@ function Policies({ t, siteUrl }) {
       const res = await invoke('savePolicy', { policy: form });
       setWithdrawal(res?.withdrawal?.stages?.length ? res.withdrawal : null);
       setMsg({ appearance: 'success', text: fmt(t('policy.saved'), { name: form.name }) });
-      setForm({ name: '', ai: { training: 'ask', generation: 'ask', use: 'ask' }, note: '' });
+      setForm(emptyForm());
       setFormKey((k) => k + 1);
       await load();
     } catch (e) {
@@ -292,6 +293,7 @@ function Policies({ t, siteUrl }) {
           cells: [
             { key: 'name', content: t('ledger.talent') },
             ...AI_STAGES.map((s) => ({ key: s, content: t(`aiShort.${s}`) })),
+            { key: 'rates', content: t('rates.column') },
             { key: 'note', content: t('policy.note') },
             { key: 'actions', content: '' },
           ],
@@ -306,6 +308,15 @@ function Policies({ t, siteUrl }) {
                 key: s,
                 content: <Lozenge appearance={p.ai[s] === 'deny' ? 'removed' : p.ai[s] === 'allow' ? 'moved' : 'default'}>{t(`policy.${p.ai[s]}`)}</Lozenge>,
               })),
+              {
+                key: 'rates',
+                content: p.rates
+                  ? [
+                      p.rates.sessionBase !== null ? `${t('rates.session')} ${formatMoney(p.rates.sessionBase, currency, locale)}` : null,
+                      p.rates.perLine !== null ? `${t('rates.line')} ${formatMoney(p.rates.perLine, currency, locale)}` : null,
+                    ].filter(Boolean).join(' / ')
+                  : t('rates.agency'),
+              },
               { key: 'note', content: p.note || '' },
               {
                 key: 'actions',
@@ -333,6 +344,24 @@ function Policies({ t, siteUrl }) {
                 options={options}
                 value={options.find((o) => o.value === form.ai[s])}
                 onChange={(o) => setForm((f) => ({ ...f, ai: { ...f.ai, [s]: o.value } }))}
+              />
+            </Stack>
+          ))}
+        </Inline>
+        <Text>{t(isAdmin ? 'rates.intro' : 'rates.adminOnly')}</Text>
+        <Inline space="space.200" shouldWrap>
+          {['sessionBase', 'perLine'].map((f) => (
+            <Stack key={f} space="space.050">
+              <Label labelFor={`policy-${f}`}>{fmt(t(f === 'sessionBase' ? 'rates.sessionLabel' : 'rates.lineLabel'), { currency })}</Label>
+              <Textfield
+                id={`policy-${f}`}
+                type="number"
+                isDisabled={!isAdmin}
+                defaultValue={String(form.rates?.[f] ?? '')}
+                onChange={(e) => {
+                  const v = valueOf(e);
+                  setForm((x) => ({ ...x, rates: { ...x.rates, [f]: v } }));
+                }}
               />
             </Stack>
           ))}
@@ -540,7 +569,7 @@ function Ledger({ languageButton }) {
       ...j,
       days: daysUntil(j.endDate, now),
       after: takedownState(j, now),
-      renewal: renewalOffer(j, data.rateCard, now),
+      renewal: renewalOffer(j, cardFor(data.rateCard, data.policies, j.request?.talent), now),
     }));
     const renewals = withDays.filter((j) => j.renewal);
     return {
@@ -729,7 +758,13 @@ function Ledger({ languageButton }) {
         </TabPanel>
         <TabPanel>
           <Box xcss={xcss({ paddingTop: 'space.200', width: '100%' })}>
-            <Policies t={t} siteUrl={context?.siteUrl} />
+            <Policies
+              t={t}
+              siteUrl={context?.siteUrl}
+              locale={locale}
+              currency={data.rateCard?.currency || 'USD'}
+              onChanged={(policies) => setData((d) => ({ ...d, policies }))}
+            />
           </Box>
         </TabPanel>
         <TabPanel>
