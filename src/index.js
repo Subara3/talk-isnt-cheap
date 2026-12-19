@@ -38,6 +38,7 @@ import {
   deletePolicy,
 } from './store';
 import { syncJobAndLinked, syncTalent, addNote, receiptLines, checksFor } from './sync';
+import { getConnection, getConnectorStatus, pushLicence, pushLicences, readLicence } from './connector';
 import { deliveryBlocker } from './frontend/main-ui-kit/lib/property';
 import {
   RATE_CARD_PRESETS,
@@ -368,6 +369,48 @@ async function recordWithdrawal(previous, policy, accountId) {
   return out;
 }
 
+/**
+ * What the setup checklist on the ledger can check from the server:
+ * Confluence reachable as this user, sample or real jobs, talent policies,
+ * and whether the rate card was saved. Teamwork Graph is checked in the
+ * browser, where its queries run.
+ */
+resolver.define('setupStatus', async () => {
+  let confluence = false;
+  try {
+    const res = await api.asUser().requestConfluence(route`/wiki/api/v2/spaces?limit=1`);
+    confluence = res.ok;
+  } catch (e) {
+    confluence = false;
+  }
+  const [jobs, policies, savedCard, admin] = await Promise.all([allJobs(), allPolicies(), kvs.get(RATE_CARD_KEY), isJiraAdmin()]);
+  const [connection, connector] = await Promise.all([getConnection(), getConnectorStatus()]);
+  const sample = jobs.find((j) => j.status === 'granted');
+  const readBack = connection && sample ? await readLicence(sample.issueId) : null;
+  return {
+    confluence,
+    connector: {
+      connected: Boolean(connection?.connectionId),
+      name: connection?.name || null,
+      last: connector || null,
+      readBack: readBack && { ...readBack, issueKey: sample.issueKey },
+    },
+    jobs: jobs.length,
+    granted: jobs.filter((j) => j.status === 'granted').length,
+    policies: policies.length,
+    rateCard: Boolean(savedCard),
+    isAdmin: admin,
+  };
+});
+
+/** Administrators: send every recorded licence to Teamwork Graph now. */
+resolver.define('pushLicencesNow', async () => {
+  if (!(await isJiraAdmin())) throw new Error('Only Jira administrators can send the licences.');
+  const status = await pushLicences(await allJobs());
+  if (!status) throw new Error('The Teamwork Graph connector is not connected yet.');
+  return status;
+});
+
 /** The history without the run of `action` rows at its end. */
 function dropTrailing(list, action) {
   let n = list.length;
@@ -489,6 +532,7 @@ resolver.define('publishLicencePage', async ({ payload, context }) => {
     // "published" row instead of adding another one.
     history: addHistory(dropTrailing(historyOf(fresh), 'licencePublished'), { action: 'licencePublished', at, by: accountId }),
   });
+  await pushLicence(await getJob(issueId)); // the graph object now points at the page
   return { url, title: page.title, updated };
 });
 
@@ -629,4 +673,25 @@ export async function draftRenewalAction(payload) {
     endDate: offer?.endDate || '',
     message: offer ? renewalLetter(job, offer, translator(lang), (a) => money(a, offer.currency, lang)) : '',
   };
+}
+
+/**
+ * graph:connector: an administrator connected or disconnected the connector.
+ * On connect, every recorded licence is sent; on disconnect Atlassian deletes
+ * the objects and we forget the connection.
+ */
+export async function onConnectionChange(request) {
+  try {
+    if (request.action === 'DELETED') {
+      await kvs.delete('connector:twg');
+      await kvs.delete('connector:twg:status');
+    } else {
+      await kvs.set('connector:twg', { connectionId: request.connectionId, name: request.name || null, at: new Date().toISOString() });
+      await pushLicences(await allJobs());
+    }
+    return { success: true };
+  } catch (e) {
+    console.error(`onConnectionChange: ${e?.message || e}`);
+    return { success: false, message: 'Could not save the connection.' };
+  }
 }

@@ -18,6 +18,8 @@
  */
 import api, { route } from '@forge/api';
 import { getJob, allJobs, allPolicies } from './store';
+import { MEDIA_EN, TERRITORY_EN } from './labels';
+import { pushLicence } from './connector';
 import { consentConflicts, AI_STAGES } from './frontend/main-ui-kit/lib/rights';
 import { PROPERTY_KEY, APP_MARK, consentCheck, toProperty } from './frontend/main-ui-kit/lib/property';
 import {
@@ -106,6 +108,8 @@ export async function syncJobAndLinked(record) {
     const other = await getJob(id);
     if (other) await syncJob(other, jobs);
   }
+  // Keep the licence object in Teamwork Graph in step (no-op until connected).
+  await pushLicence(record);
   return checks;
 }
 
@@ -135,17 +139,6 @@ export async function addNote(issueId, lines) {
 }
 
 /** Human-readable label tables for notes (notes are written in English). */
-const MEDIA_EN = {
-  internal: 'internal use',
-  game: 'video game',
-  web: 'web / social',
-  streaming: 'streaming',
-  audiobook: 'audiobook / audio drama',
-  radio: 'radio',
-  tv: 'TV',
-  ads: 'advertising',
-};
-const TERRITORY_EN = { local: 'one country', region: 'one region', world: 'worldwide' };
 const AI_EN = { deny: 'refused', allow: 'allowed (licensed)', unset: 'not asked' };
 const STAGE_EN = { training: 'training', generation: 'synthetic voice', use: 'use in work' };
 

@@ -253,9 +253,28 @@ modules:
     - key: expiry-check
       function: expiry
       interval: day
+  # Writes each recorded licence into Teamwork Graph as a document linked to
+  # its work item. Inactive until an administrator connects it.
+  graph:connector:
+    - key: voice-licences-connector
+      name: Talk Isn't Cheap voice licences
+      capabilities:
+        replicatesPermissions: true
+        syncFidelity: upsert
+        supportsIncrementalSync: true
+      icons:
+        light: https://raw.githubusercontent.com/Subara3/talk-isnt-cheap/master/docs/connector-icon-light.png
+        dark: https://raw.githubusercontent.com/Subara3/talk-isnt-cheap/master/docs/connector-icon-dark.png
+      objectTypes:
+        - atlassian:document
+      datasource:
+        onConnectionChange:
+          function: connection-change
   function:
     - key: resolver
       handler: index.handler
+    - key: connection-change
+      handler: index.onConnectionChange
     - key: expiry
       handler: index.expiryHandler
     - key: check-rights-action
@@ -300,6 +319,10 @@ permissions:
     - read:space:confluence
     - read:page:confluence
     - write:page:confluence
+    # Teamwork Graph connector: write, read back and delete the licence objects.
+    - write:object:jira
+    - read:object:jira
+    - delete:object:jira
 translations:
   resources:
     - key: en-US

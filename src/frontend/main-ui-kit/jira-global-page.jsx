@@ -29,6 +29,7 @@ import ForgeReconciler, {
   Select,
   Spinner,
   Stack,
+  Strong,
   Tab,
   TabList,
   TabPanel,
@@ -46,6 +47,7 @@ import { invoke, requestJira } from '@forge/bridge';
 import { AI_STAGES, MEDIA, TERMS, TERRITORIES, daysUntil } from './lib/rights';
 import { CURRENCIES, POLICY_ANSWERS, RATE_CARD_PRESETS, takedownState, renewalOffer, jobsOfTalent, talentStatement, talentKey, cardFor } from './lib/extras';
 import { LocaleRoot, fmt, formatMoney, valueOf } from './lib/ui';
+import { voiceTrail } from './lib/twg';
 
 const statStyle = xcss({
   padding: 'space.150',
@@ -548,6 +550,143 @@ function Talents({ t, jobs, locale, siteUrl }) {
   );
 }
 
+/**
+ * Setup checklist: what this site has and what is still to do, so someone
+ * trying the app (a new agency, or a judge) knows the next step. Each item is
+ * checked live; the two that cannot be read by the app are listed as steps.
+ */
+/** The Teamwork Graph connector line of the checklist. */
+function connectorItem(c, t) {
+  if (!c?.connected) return { key: 'connector', ok: false, optional: true, text: t('setup.connectorTodo') };
+  const last = c.last;
+  const parts = [t('setup.connectorOk')];
+  if (last) parts.push(fmt(t('setup.connectorSent'), { accepted: last.accepted, sent: last.sent, at: (last.at || '').slice(0, 16).replace('T', ' ') }));
+  if (last?.error) parts.push(fmt(t('setup.connectorError'), { error: last.error }));
+  if (c.readBack?.found) parts.push(fmt(t('setup.connectorRead'), { key: c.readBack.issueKey }));
+  else if (c.readBack) parts.push(fmt(t('setup.connectorNotRead'), { key: c.readBack.issueKey }));
+  return { key: 'connector', ok: !last?.error, text: parts.join(' ') };
+}
+
+/** Administrators: send every licence to Teamwork Graph again. */
+function PushButton({ t, onDone }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button
+      appearance="subtle"
+      isDisabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          await invoke('pushLicencesNow');
+        } finally {
+          setBusy(false);
+          onDone();
+        }
+      }}
+    >
+      {t('setup.connectorPush')}
+    </Button>
+  );
+}
+
+function Setup({ t, context, jobs }) {
+  const [status, setStatus] = useState(null);
+  const [graph, setGraph] = useState('checking'); // ok | failed | skipped | checking
+  const [open, setOpen] = useState(null); // null = decide from the results
+  const run = async () => {
+    setStatus(null);
+    setGraph('checking');
+    invoke('setupStatus').then(setStatus).catch(() => setStatus({ error: true }));
+    const job = (jobs || []).find((j) => j.status === 'granted') || (jobs || [])[0];
+    if (!job || !context?.cloudId) {
+      setGraph('skipped');
+      return;
+    }
+    try {
+      await voiceTrail(context.cloudId, job.issueId);
+      setGraph('ok');
+    } catch (e) {
+      setGraph('failed');
+    }
+  };
+  useEffect(() => {
+    run();
+  }, []);
+
+  if (!status) return <Spinner size="small" />;
+  const site = context?.siteUrl || '';
+  const items = [
+    { key: 'jira', ok: true, text: t('setup.jira') },
+    { key: 'confluence', ok: !!status.confluence, text: t(status.confluence ? 'setup.confluenceOk' : 'setup.confluenceTodo') },
+    {
+      key: 'graph',
+      ok: graph === 'ok' ? true : graph === 'checking' ? null : false,
+      text: t(
+        graph === 'ok'
+          ? 'setup.graphOk'
+          : graph === 'skipped'
+            ? 'setup.graphSkipped'
+            : graph === 'checking'
+              ? 'setup.graphChecking'
+              : status.confluence
+                ? 'setup.graphFailed'
+                : 'setup.graphFailedNoConfluence'
+      ),
+    },
+    {
+      key: 'jobs',
+      ok: status.jobs > 0,
+      text: status.jobs > 0 ? fmt(t('setup.jobsOk'), { count: status.jobs, granted: status.granted }) : t('setup.jobsTodo'),
+    },
+    { key: 'policies', ok: status.policies > 0, text: status.policies > 0 ? fmt(t('setup.policiesOk'), { count: status.policies }) : t('setup.policiesTodo') },
+    { key: 'rates', ok: status.rateCard, text: t(status.rateCard ? 'setup.ratesOk' : 'setup.ratesTodo') },
+    connectorItem(status.connector, t),
+  ];
+  const steps = [
+    { key: 'validator', text: t('setup.validator'), href: `${site}/jira/settings/issues/workflows` },
+    { key: 'automation', text: t('setup.automation'), href: `${site}/jira/settings/automation` },
+  ];
+  const missing = items.filter((i) => i.ok === false && !i.optional).length;
+  const shown = open ?? missing > 0;
+  const mark = (ok) =>
+    ok === null ? <Lozenge>{t('setup.checking')}</Lozenge> : <Lozenge appearance={ok ? 'success' : 'moved'}>{t(ok ? 'setup.done' : 'setup.todo')}</Lozenge>;
+  return (
+    <Box xcss={xcss({ borderColor: 'color.border', borderWidth: 'border.width', borderStyle: 'solid', borderRadius: 'border.radius', padding: 'space.200' })}>
+      <Stack space="space.100">
+        <Inline space="space.100" alignBlock="center" spread="space-between">
+          <Text>
+            <Strong>{t('setup.title')}</Strong> {missing ? fmt(t(missing === 1 ? 'setup.summaryTodoOne' : 'setup.summaryTodo'), { count: missing }) : t('setup.summaryDone')}
+          </Text>
+          <Inline space="space.050">
+            <Button appearance="subtle" onClick={run}>{t('setup.recheck')}</Button>
+            <Button appearance="subtle" onClick={() => setOpen(!shown)}>{t(shown ? 'setup.hide' : 'setup.show')}</Button>
+          </Inline>
+        </Inline>
+        {shown && (
+          <Stack space="space.075">
+            {items.map((i) => (
+              <Inline key={i.key} space="space.100" alignBlock="center">
+                {i.optional && i.ok === false ? <Lozenge>{t('setup.optional')}</Lozenge> : mark(i.ok)}
+                <Text>{i.text}</Text>
+                {i.key === 'connector' && i.ok && status.isAdmin && <PushButton t={t} onDone={run} />}
+              </Inline>
+            ))}
+            <Text>{t('setup.manual')}</Text>
+            {steps.map((s) => (
+              <Inline key={s.key} space="space.100" alignBlock="center">
+                <Lozenge>{t('setup.step')}</Lozenge>
+                <Text>
+                  {s.text} <Link href={s.href} openNewTab>{t('setup.open')}</Link>
+                </Text>
+              </Inline>
+            ))}
+          </Stack>
+        )}
+      </Stack>
+    </Box>
+  );
+}
+
 function Ledger({ languageButton }) {
   const { ready, t, locale } = useTranslation();
   const context = useProductContext();
@@ -679,6 +818,8 @@ function Ledger({ languageButton }) {
     <Stack space="space.300">
       {/* Jira already shows the page title, so only the language switch goes here. */}
       <Inline alignInline="end">{languageButton(locale, t('app.switchLanguage'))}</Inline>
+
+      <Setup t={t} context={context} jobs={data.jobs} />
 
       <Inline space="space.200" shouldWrap>
         <Stat label={t('ledger.statGrants')} value={derived.granted.length} />
