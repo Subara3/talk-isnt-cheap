@@ -86,6 +86,7 @@ import {
   applyPolicy,
   takedownState,
   renewalOffer,
+  renewalLetter,
   exclusivityClashes,
   licenceText,
 } from './lib/extras';
@@ -411,32 +412,12 @@ function Panel({ languageButton }) {
   const renewal = granted && rateCard ? renewalOffer(job, rateCard, today, signals, refusedStages) : null;
   const renewalMessage =
     renewal &&
-    [
-      fmt(t('renewal.messageOpening'), { client: job.request.client || '' }).trim(),
-      '',
-      renewal.days >= 0
-        ? fmt(t('renewal.messageEnds'), { date: job.endDate, days: renewal.days })
-        : fmt(t('renewal.messageEnded'), { date: job.endDate }),
-      '',
-      fmt(t('renewal.messageAsIs'), {
-        term: t(`term.${renewal.termMonths}`),
-        start: renewal.startDate,
-        end: renewal.endDate || '—',
-        fee: formatMoney(renewal.fee, renewal.currency, locale),
-      }),
-      ...(renewal.wider
-        ? [
-            '',
-            fmt(t('renewal.messageWider'), { fee: formatMoney(renewal.wider.fee, renewal.currency, locale) }),
-            ...renewal.wider.changes.map((c) => `- ${t(`signal.${c}`)}`),
-            ...(renewal.wider.refused.length
-              ? [fmt(t('extra.messageRefused'), { stages: renewal.wider.refused.map((s) => t(`aiShort.${s}`)).join(', ') })]
-              : []),
-          ]
-        : []),
-      '',
-      t('renewal.messageClosing'),
-    ].join('\n');
+    renewalLetter(
+      job,
+      renewal,
+      (k, v) => fmt(t(k), v),
+      (a) => formatMoney(a, renewal.currency, locale),
+    );
 
   // Put the extra use the client asked for into the (draft) terms.
   const addExtraToTerms = () => setRequest((r) => ({ ...r, ...extra.expanded, talent: r.talent, client: r.client }));

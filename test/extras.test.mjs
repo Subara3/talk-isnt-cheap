@@ -193,3 +193,19 @@ test('I: the talent statement lists every licence of that voice, matched by name
   assert.ok(!text.includes('VA-3'));
   assert.ok(text.indexOf('VA-2') < text.indexOf('VA-1')); // sorted by end date
 });
+
+test('renewalLetter: builds the offer text from the renewal', async () => {
+  const { renewalLetter } = await import('../src/frontend/main-ui-kit/lib/extras.js');
+  const tr = (k, v = {}) => `${k}${Object.keys(v).length ? JSON.stringify(v) : ''}`;
+  const text = renewalLetter(
+    { endDate: '2027-01-10', request: { client: 'Owl Radio' } },
+    { days: 22, startDate: '2027-01-10', endDate: '2028-01-10', termMonths: 12, fee: 530, wider: null },
+    tr,
+    (a) => `$${a}`,
+  );
+  assert.match(text, /Owl Radio/);
+  assert.match(text, /renewal.messageEnds/);
+  assert.match(text, /\$530/);
+  assert.match(text, /renewal.messageClosing$/);
+  assert.equal(renewalLetter(null, null, tr, String), '');
+});

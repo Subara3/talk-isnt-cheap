@@ -39,7 +39,15 @@ Built on Atlassian Forge for Codegeist 2026 (Apps for Specialized Industries).
 
 **History of the terms**: every change to the terms and the AI consent is kept with who made it and when (draft saved, terms recorded, reopened, renewed, take-down confirmed, and each field that changed from what to what). Saves that change nothing are not listed. The panel shows it at the bottom.
 
-**Jira Automation action**: "Check voice usage rights" is a step you can add to any Automation rule. Give it a work item key (usually `{{issue.key}}`); later steps can use the result as smart values: whether the job is ready to deliver, why not, the licence end date, days left and the renewal fee. For example: when a job moves to "Delivered", check the rights and comment or notify if it is not ready; or every Monday, send the client the renewal fee for jobs ending within 30 days.
+**Jira Automation actions**: two steps you can add to any Automation rule. Both take a work item key (usually `{{issue.key}}`) and run with the permissions of the rule's connection.
+
+- **Check voice usage rights** gives `{{fetchedVoiceRights.readyToDeliver}}`, `.status` (ready, noTerms, endedNotClosed, or why delivery is blocked), `.endDate`, `.daysLeft` and `.renewalFee`.
+- **Draft voice licence renewal** gives `{{fetchedVoiceRenewal.due}}`, `.client`, `.fee`, `.currency`, `.startDate`, `.endDate` and `.message`, the same offer text as the panel, in English or Japanese.
+
+Two rules that use them:
+
+1. Delivery gate: trigger "Work item transitioned" to Delivered, then **Check voice usage rights**, then the condition `{{fetchedVoiceRights.readyToDeliver}}` equals `false`, then comment "Not ready to deliver: {{fetchedVoiceRights.status}}" and move the item back.
+2. Weekly renewals: trigger "Scheduled", every Monday, with the JQL `voiceStatus = granted AND voiceEnds <= endOfDay("+60d") AND voiceAfterEnd = none`, then **Draft voice licence renewal**, then "Send email" to the account manager with `{{fetchedVoiceRenewal.message}}`.
 
 **Dashboard gadget**: "Talk Isn't Cheap: voice licences" puts licences ending in 60 days, licences that ended with nobody confirming the take-down, and the value of renewals due on any Jira dashboard.
 
@@ -90,7 +98,7 @@ The interface is in English and Japanese, with a switch on every screen.
 5. To see Confluence pages on the trail, link a Confluence page (for example a campaign brief) to the client's marketing work item with **Link → Confluence page**. To show a job's terms on a page, insert the **Talk Isn't Cheap: usage rights** macro and enter the job's key.
 6. To see the licences on a dashboard, open a Jira dashboard, choose **Add gadget** and add **Talk Isn't Cheap: voice licences**.
 7. Optional: on a client's Confluence page, insert **Talk Isn't Cheap: client licences** and enter the client name (for example Northwind Foods).
-8. Optional: in **Project settings → Automation**, create a rule and add the action **Check voice usage rights** with `{{issue.key}}`.
+8. Optional: in **Project settings → Automation**, create a rule and add **Check voice usage rights** or **Draft voice licence renewal** with `{{issue.key}}` (see the two rules above). The first time, Automation asks you to connect it to Talk Isn't Cheap.
 9. Optional, in a company-managed project: **Project settings → Workflows → Edit**, select the transition to Done, add the rule **Talk Isn't Cheap: usage terms recorded** under "Validate details", and update the workflow.
 
 ## Data and permissions

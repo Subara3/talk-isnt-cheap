@@ -39,8 +39,9 @@ import {
 } from './store';
 import { syncJobAndLinked, syncTalent, addNote, receiptLines, checksFor } from './sync';
 import { deliveryBlocker } from './frontend/main-ui-kit/lib/property';
-import { RATE_CARD_PRESETS, addHistory, talentKey, renewalOffer, takedownState } from './frontend/main-ui-kit/lib/extras';
+import { RATE_CARD_PRESETS, addHistory, talentKey, renewalOffer, renewalLetter, takedownState } from './frontend/main-ui-kit/lib/extras';
 import { daysUntil } from './frontend/main-ui-kit/lib/rights';
+import { translator, money } from './text';
 import { createSamples } from './samples';
 import { run as runExpiry } from './expiry';
 
@@ -350,18 +351,24 @@ export const expiryHandler = () => runExpiry();
  * why not, the licence end date, days left, and the renewal fee when a
  * renewal is due. Runs with the permissions of the rule's connection user.
  */
-export async function checkRightsAction(payload) {
+/** Open the job behind a work item key with the rule's connection user, or explain why not. */
+async function jobForAction(payload) {
   const key = String(payload?.issueKey || '').trim().toUpperCase();
   if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(key)) {
-    return { errors: [{ message: `Talk Isn't Cheap: "${payload?.issueKey ?? ''}" is not a work item key.` }] };
+    return { error: `Talk Isn't Cheap: "${payload?.issueKey ?? ''}" is not a work item key.` };
   }
-  let issue;
   try {
-    issue = await fetchIssueAsUser(key);
+    const issue = await fetchIssueAsUser(key);
+    return { issue, key };
   } catch (e) {
-    return { errors: [{ message: `Talk Isn't Cheap: cannot open ${key} with this rule's connection.` }] };
+    return { error: `Talk Isn't Cheap: cannot open ${key} with this rule's connection.` };
   }
-  const { job, blocker } = await summaryOf(issue.id);
+}
+
+export async function checkRightsAction(payload) {
+  const found = await jobForAction(payload);
+  if (found.error) return { errors: [{ message: found.error }] };
+  const { job, blocker } = await summaryOf(found.issue.id);
   const today = new Date().toISOString().slice(0, 10);
   const offer = job ? renewalOffer(job, await getRateCard(), today) : null;
   const state = job ? takedownState(job, today) : 'none';
@@ -371,5 +378,30 @@ export async function checkRightsAction(payload) {
     endDate: job?.endDate || '',
     daysLeft: job?.endDate ? daysUntil(job.endDate, today) : null,
     renewalFee: offer ? offer.fee : null,
+  };
+}
+
+/**
+ * Jira Automation action "Draft voice licence renewal": the renewal offer on
+ * the same terms, as a message ready for a "Send email" or "Comment" step.
+ * `due` is false when no renewal is due (more than 60 days left, no end date,
+ * or the recording was taken down or renewed).
+ */
+export async function draftRenewalAction(payload) {
+  const found = await jobForAction(payload);
+  if (found.error) return { errors: [{ message: found.error }] };
+  const job = await getJob(found.issue.id);
+  const today = new Date().toISOString().slice(0, 10);
+  const card = await getRateCard();
+  const offer = job ? renewalOffer(job, card, today) : null;
+  const lang = String(payload?.language || '').toLowerCase().startsWith('ja') ? 'ja' : 'en';
+  return {
+    due: Boolean(offer),
+    client: job?.request?.client || '',
+    fee: offer ? offer.fee : null,
+    currency: offer ? offer.currency : '',
+    startDate: offer ? offer.startDate : '',
+    endDate: offer?.endDate || '',
+    message: offer ? renewalLetter(job, offer, translator(lang), (a) => money(a, offer.currency, lang)) : '',
   };
 }

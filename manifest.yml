@@ -34,6 +34,7 @@ modules:
     - key: voice-rights-actions
       actions:
         - check-voice-rights
+        - draft-voice-renewal
   action:
     - key: check-voice-rights
       name: Check voice usage rights
@@ -72,6 +73,58 @@ modules:
           nullable: true
       outputContext:
         entityName: rights
+        outputType: OBJECT
+        outputDomain: voice
+    - key: draft-voice-renewal
+      name: Draft voice licence renewal
+      function: draft-renewal-action
+      actionVerb: GET
+      description: Drafts the renewal offer for a voice job whose licence ends within 60 days
+      config:
+        resource: main-ui-kit/entry-8
+        render: native
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: true
+          description: The voice job, usually {{issue.key}}
+        language:
+          title: Language of the message
+          type: string
+          required: true
+          description: en or ja
+      outputs:
+        due:
+          description: True when a renewal is due (60 days before the end, or ended and not closed)
+          type: boolean
+          nullable: false
+        client:
+          description: Client name
+          type: string
+          nullable: false
+        fee:
+          description: Renewal fee on the same terms, without a session fee
+          type: number
+          nullable: true
+        currency:
+          description: Currency of the rate card
+          type: string
+          nullable: false
+        startDate:
+          description: Start of the renewed licence (YYYY-MM-DD)
+          type: string
+          nullable: false
+        endDate:
+          description: End of the renewed licence (YYYY-MM-DD)
+          type: string
+          nullable: false
+        message:
+          description: The renewal offer to send to the client
+          type: string
+          nullable: false
+      outputContext:
+        entityName: renewal
         outputType: OBJECT
         outputDomain: voice
   # Dashboard gadget: licences ending, ended without a take-down, and renewals due.
@@ -204,6 +257,8 @@ modules:
       handler: index.expiryHandler
     - key: check-rights-action
       handler: index.checkRightsAction
+    - key: draft-renewal-action
+      handler: index.draftRenewalAction
 resources:
   - key: icons
     path: static/icons
@@ -217,6 +272,7 @@ resources:
       entry-5: jira-dashboard-gadget.jsx
       entry-6: confluence-client-macro.jsx
       entry-7: automation-action-config.jsx
+      entry-8: automation-renewal-config.jsx
 permissions:
   scopes:
     # Forge Key-Value Storage for job records, the rate card and language preference.

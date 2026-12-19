@@ -427,6 +427,38 @@ export function renewalOffer(record, card, today, signals = [], refusedStages = 
   };
 }
 
+/**
+ * The renewal offer as a message to the client. `tr(key, values)` returns a
+ * translated, filled-in string and `money(amount)` a formatted amount, so the
+ * same text is built in the panel and in the Automation action.
+ */
+export function renewalLetter(record, offer, tr, money) {
+  if (!record || !offer) return '';
+  const lines = [
+    tr('renewal.messageOpening', { client: record.request?.client || '' }).trim(),
+    '',
+    offer.days >= 0
+      ? tr('renewal.messageEnds', { date: record.endDate, days: offer.days })
+      : tr('renewal.messageEnded', { date: record.endDate }),
+    '',
+    tr('renewal.messageAsIs', {
+      term: tr(`term.${offer.termMonths}`),
+      start: offer.startDate,
+      end: offer.endDate || '—',
+      fee: money(offer.fee),
+    }),
+  ];
+  if (offer.wider) {
+    lines.push('', tr('renewal.messageWider', { fee: money(offer.wider.fee) }));
+    lines.push(...offer.wider.changes.map((c) => `- ${tr(`signal.${c}`)}`));
+    if (offer.wider.refused.length) {
+      lines.push(tr('extra.messageRefused', { stages: offer.wider.refused.map((x) => tr(`aiShort.${x}`)).join(', ') }));
+    }
+  }
+  lines.push('', tr('renewal.messageClosing'));
+  return lines.join('\n');
+}
+
 // ---------------------------------------------------------------------------
 // H. History of the terms
 // ---------------------------------------------------------------------------
