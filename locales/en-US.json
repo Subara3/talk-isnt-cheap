@@ -109,7 +109,7 @@
     "conflictBody": "{key} recorded \"Refuses\" for: {stage}. Get new written consent before allowing any of these here.",
     "signalsTitle": "The client asked for uses that are not licensed",
     "signalsBody": "These comments mention uses outside the current terms. Update the terms and the quote, or reply that they are not included.",
-    "workloadTitle": "Talent workload",
+    "workloadTitle": "Assignee workload",
     "workloadBody": "{name} has {count} open jobs assigned.",
     "linkedTitle": "Linked jobs",
     "linkedNone": "No linked jobs.",

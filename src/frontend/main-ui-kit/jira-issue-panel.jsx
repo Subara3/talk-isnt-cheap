@@ -7,7 +7,7 @@
  *   2. prices the job as session fee + usage fee + AI licence fee,
  *   3. pulls context from Teamwork Graph: linked jobs whose AI consent must be
  *      respected, client comments that ask for unlicensed uses, the agency's
- *      own past prices for similar jobs, and the talent's current workload.
+ *      own past prices for similar jobs, and how many open jobs the assignee already has.
  * When everything is answered the terms can be recorded in the rights ledger.
  * A delivery check at the top shows whether the job may be delivered; the
  * same rule runs as a Jira workflow validator when an admin adds it.
