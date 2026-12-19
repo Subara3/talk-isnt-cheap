@@ -1,7 +1,7 @@
 # Teamwork Graph queries
 
 Talk Isn't Cheap reads Teamwork Graph from the browser, as the signed-in user, so every result is
-already filtered by that user's permissions. It uses curated queries where one fits, and three
+already filtered by that user's permissions. It uses curated queries where one fits, and four
 persisted Cypher queries, registered for this app, where none does.
 
 ## Curated queries
@@ -60,6 +60,21 @@ RETURN t
 
 Parameters: `spaceAri` (ARI). Key: `beeb82c1-6951-4fdd-95df-1ed013f0b206`.
 
+### Pages about the work: Confluence briefs and plans
+
+Remote links on the job and on every work item of its trail. This is how the panel shows the
+Confluence page where a client's marketing team planned the ad, or the rollout plan for an AI-dubbed
+version: pages in another product, found from the Jira job without the agency knowing those pages exist.
+Links that point to Confluence (`/wiki/`) are listed first.
+
+```cypher
+MATCH (w:JiraWorkItem)-[:jira_work_item_links_jira_work_item_remote_link]->(l:JiraWorkItemRemoteLink)
+WHERE w.ari IN $aris
+RETURN DISTINCT w, l
+```
+
+Parameters: `aris` (JSON list of work item ARIs). Key: `991b7ee7-0da5-44c2-8fec-46e8410e66e2`.
+
 ## Registering the queries
 
 Persisted queries belong to the app, so they are registered once by an app contributor and work
@@ -71,4 +86,5 @@ or `POST https://<site>.atlassian.net/gateway/api/twg/cypher-queries` with
 ## Scopes
 
 `read:graph:issue:jira`, `read:graph:issue-comment:jira`, `read:graph:issue-status:jira`,
-`read:graph:project:jira`, `read:graph:user:atlassian`, `read:graph:team:atlassian`.
+`read:graph:project:jira`, `read:graph:user:atlassian`, `read:graph:team:atlassian`,
+`read:graph:issue-remote-link:jira`.

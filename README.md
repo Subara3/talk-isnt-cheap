@@ -21,6 +21,7 @@ Built on Atlassian Forge for Codegeist 2026 (Apps for Specialized Industries).
   - each work item that reuses the recording, how it connects ("through NWM-1 to VA-10") and its status;
   - the uses it asks for that the terms do not cover, read from its summary and description. These go into the extra-use price;
   - the Atlassian teams linked to those spaces, so the agency knows whom to talk to;
+  - the Confluence pages linked from the job or from that work: the campaign brief that plans the ad, the rollout plan for the AI-dubbed version. The briefs live in Confluence, the job lives in Jira, and Teamwork Graph connects them;
   - the people who opened or updated the job or that work. After the licence ends, one click mentions them all in a comment asking them to delete their copies (posted as the current user).
 - **Extra use the client asks for**: usage usually goes out of scope in the comments, not in the contract ("can we also put it on YouTube?", "marketing wants to boost it", "our overseas branches want it", "could we fix the lines with an AI voice?"). The panel prices each requested use as an extra fee, leaves out AI uses the talent refused, and drafts the reply to the client. While the terms are a draft, one click adds the requested use to them.
 - **The talent's standing AI policy**: each talent's own answer for each AI stage ("always refuses", "ask each time", "allows"). The panel shows it, fills unanswered AI questions from it, and treats a job that allows what the talent always refuses as a consent conflict.
@@ -29,6 +30,12 @@ Built on Atlassian Forge for Codegeist 2026 (Apps for Specialized Industries).
 - **Receipt**: recording the terms posts a summary comment on the work item, so the agreement is part of the job's history.
 - **Licence confirmation**: the recorded terms as a ready-to-send licence confirmation, in English and in Japanese.
 - **After the licence ends**: a recording often stays online after its licence ends (a website, a video channel, a pinned post, an overseas branch's material). Once the end date passes, the job stays open until someone records that the client took the recording down, or reopens the terms for a renewal.
+
+**On a Confluence page (macro)**: scripts, contracts and campaign briefs live in Confluence. Insert "Talk Isn't Cheap: usage rights" on the page and enter the job's work item key. The page shows what the recording is licensed for, until when, the AI consent and whether the job is ready to deliver. The terms are read live from the same records, and only for people who can open the work item in Jira.
+
+**Renewals**: from 60 days before a licence ends (or after it ended, until someone records a take-down), the panel offers a renewal and drafts it for the client. A renewal licenses the same recording again, so it is priced without a new session fee. When the client's teams already use the recording outside the terms, a second, wider renewal covers those uses too, still without AI uses the talent refused. The daily reminder includes the renewal price, and the ledger shows what the renewals due are worth.
+
+**Dashboard gadget**: "Talk Isn't Cheap: voice licences" puts licences ending in 60 days, licences that ended with nobody confirming the take-down, and the value of renewals due on any Jira dashboard.
 
 **In the work item sidebar (issue context)**: the delivery check and key terms, visible without opening the panel.
 
@@ -64,7 +71,7 @@ The interface is in English and Japanese, with a switch on every screen.
 ## Setup
 
 1. Install the app on a Jira Cloud site with the installation link. An organization admin must approve the install because the app reads Teamwork Graph.
-   Install the app on both Jira and Confluence on the same site. Teamwork Graph queries from the app work only when the app is also installed on Confluence. Free plans are enough. Without Confluence, the panel reads the same context from Jira's issue links, comments and history instead.
+   Install the app on both Jira and Confluence on the same site (Jira first; the app is one installation for both, so the Confluence macro reads the same records). Teamwork Graph queries from the app work only when the app is also installed on Confluence. Free plans are enough. Without Confluence, the panel reads the same context from Jira's issue links, comments and history instead.
 2. Open **Apps → Talk Isn't Cheap: rights ledger**. To try everything quickly, open the **Sample jobs** tab, choose a project and click **Add sample jobs**. It creates ten jobs with links, client comments and recorded terms, and three talents' AI policies.
 3. Check the **Rate card** tab. Example rates are filled in; replace them with your own.
 4. Open a job, click the **Apps** button next to the title and choose **Talk Isn't Cheap: usage & AI consent**. In the sample data:
@@ -73,18 +80,20 @@ The interface is in English and Japanese, with a switch on every screen.
    - "Seaside Mart winter sale TV ad": another client holds TV exclusivity for the same voice.
    - "Night Train podcast intro": the licence has ended and nobody has recorded the take-down.
    - To see "Where this recording went" across spaces, choose a second project as the **other team's space** when adding the samples: the client's marketing work that reuses the onboarding narration goes there.
-5. Optional, in a company-managed project: **Project settings → Workflows → Edit**, select the transition to Done, add the rule **Talk Isn't Cheap: usage terms recorded** under "Validate details", and update the workflow.
+5. To see Confluence pages on the trail, link a Confluence page (for example a campaign brief) to the client's marketing work item with **Link → Confluence page**. To show a job's terms on a page, insert the **Talk Isn't Cheap: usage rights** macro and enter the job's key.
+6. To see the licences on a dashboard, open a Jira dashboard, choose **Add gadget** and add **Talk Isn't Cheap: voice licences**.
+7. Optional, in a company-managed project: **Project settings → Workflows → Edit**, select the transition to Done, add the rule **Talk Isn't Cheap: usage terms recorded** under "Validate details", and update the workflow.
 
 ## Data and permissions
 
 - Runs on Atlassian: there is no egress. Job records, talents' AI policies, the rate card and the language preference are stored in Forge Key-Value Storage.
-- Teamwork Graph is read from the browser, as the current user, so results are permission-filtered: curated queries, plus three persisted Cypher queries registered for this app. See [docs/teamwork-graph-queries.md](docs/teamwork-graph-queries.md).
+- Teamwork Graph is read from the browser, as the current user, so results are permission-filtered: curated queries, plus four persisted Cypher queries registered for this app. See [docs/teamwork-graph-queries.md](docs/teamwork-graph-queries.md).
 - Exclusivity clashes are found over every record, so a clash blocks delivery even when the user cannot see the other client's work item; the panel then shows the clash without that work item's key or client.
 - The backend checks, as the current user, that they can see a work item before reading or changing anything stored about it. The ledger only lists jobs the viewer can see.
 
 - The app writes only its own data into Jira: an issue property named `talkIsntCheap` (for JQL and the validator), its receipt and reminder comments, and, when an administrator asks, the sample jobs.
 
-Scopes: `storage:app`, `read:jira-work`, `write:jira-work`, `read:jira-user`, `read:graph:issue:jira`, `read:graph:issue-comment:jira`, `read:graph:issue-status:jira`, `read:graph:project:jira`, `read:graph:user:atlassian`, `read:graph:team:atlassian`.
+Scopes: `storage:app`, `read:jira-work`, `write:jira-work`, `read:jira-user`, `read:graph:issue:jira`, `read:graph:issue-comment:jira`, `read:graph:issue-status:jira`, `read:graph:project:jira`, `read:graph:user:atlassian`, `read:graph:team:atlassian`, `read:graph:issue-remote-link:jira`.
 
 ## Development
 

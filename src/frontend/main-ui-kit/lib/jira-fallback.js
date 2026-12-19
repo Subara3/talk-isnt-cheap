@@ -126,6 +126,17 @@ export async function jiraHandlers(issues) {
   return [...people.values()];
 }
 
+/** Pages linked from the given work items (same raw shape as documentsOf, before grouping). */
+export async function jiraRemoteLinks(issues) {
+  const lists = await Promise.all(
+    issues.slice(0, 10).map(async ({ id, key }) => {
+      const links = await getJson(`/rest/api/3/issue/${id}/remotelink`).catch(() => []);
+      return (links || []).map((l) => ({ key, title: l.object?.title, url: l.object?.url }));
+    })
+  );
+  return lists.flat();
+}
+
 /** Recent work items in the job's space (same shape as spaceWorkItems). */
 export async function jiraSpaceItems(cloudId, siteUrl, projectId) {
   const issues = await search(

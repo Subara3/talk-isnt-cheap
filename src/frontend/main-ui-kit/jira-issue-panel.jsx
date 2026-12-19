@@ -72,9 +72,11 @@ import {
   voiceTrail,
   handlersOf,
   teamsOfSpace,
+  documentsOf,
+  groupDocuments,
   spaceKeyOf,
 } from './lib/twg';
-import { jiraComments, jiraTrail, jiraHandlers, jiraSpaceItems } from './lib/jira-fallback';
+import { jiraComments, jiraTrail, jiraHandlers, jiraSpaceItems, jiraRemoteLinks } from './lib/jira-fallback';
 import { deliveryBlocker } from './lib/property';
 import {
   extraUse,
@@ -82,6 +84,7 @@ import {
   policyConflicts,
   applyPolicy,
   takedownState,
+  renewalOffer,
   exclusivityClashes,
   licenceText,
 } from './lib/extras';
@@ -180,7 +183,8 @@ function useGraphContext(context, talentId) {
       // the work that uses it. And the teams linked to the other spaces.
       const ownSpace = spaceKeyOf(context.extension.issue.key);
       const otherSpaces = [...new Set(trail.map((t) => spaceKeyOf(t.node.key)))].filter((k) => k && k !== ownSpace);
-      const [handlers, teamLists] = await Promise.all([
+      const trailItems = [{ id: issueId, key: issueKeyNow }, ...trail.map((t) => ({ id: numericIssueId(t.node), key: t.node.key }))];
+      const [handlers, teamLists, documents] = await Promise.all([
         graphOrJira(
           () => handlersOf(cloudId, [issueId, ...trail.map((t) => numericIssueId(t.node))]),
           () => jiraHandlers([{ id: issueId, key: issueKeyNow }, ...trail.map((t) => ({ id: numericIssueId(t.node), key: t.node.key }))]),
@@ -194,6 +198,12 @@ function useGraphContext(context, talentId) {
             // Teams exist only in Teamwork Graph; without it the line just says no team was found.
             return { key, name: project.name, teams: await teamsOfSpace(cloudId, project.id).catch(() => []) };
           })
+        ),
+        // Confluence pages and web links on the job and on every work item that uses the recording.
+        graphOrJira(
+          () => documentsOf(cloudId, trailItems.map((x) => x.id)),
+          async () => groupDocuments(await jiraRemoteLinks(trailItems)),
+          'documents'
         ),
       ]);
 
@@ -218,6 +228,7 @@ function useGraphContext(context, talentId) {
           trail,
           handlers,
           spaces: teamLists,
+          documents,
           openTalentJobs: talentItems.filter((n) => !n.resolvedAt).length,
         });
       }
@@ -389,6 +400,37 @@ function Panel({ languageButton }) {
     }
   };
 
+  // C2. Renewal: offered before the licence runs out, priced without a new session.
+  const renewal = granted && rateCard ? renewalOffer(job, rateCard, today, signals, refusedStages) : null;
+  const renewalMessage =
+    renewal &&
+    [
+      fmt(t('renewal.messageOpening'), { client: job.request.client || '' }).trim(),
+      '',
+      renewal.days >= 0
+        ? fmt(t('renewal.messageEnds'), { date: job.endDate, days: renewal.days })
+        : fmt(t('renewal.messageEnded'), { date: job.endDate }),
+      '',
+      fmt(t('renewal.messageAsIs'), {
+        term: t(`term.${renewal.termMonths}`),
+        start: renewal.startDate,
+        end: renewal.endDate || '—',
+        fee: formatMoney(renewal.fee, renewal.currency, locale),
+      }),
+      ...(renewal.wider
+        ? [
+            '',
+            fmt(t('renewal.messageWider'), { fee: formatMoney(renewal.wider.fee, renewal.currency, locale) }),
+            ...renewal.wider.changes.map((c) => `- ${t(`signal.${c}`)}`),
+            ...(renewal.wider.refused.length
+              ? [fmt(t('extra.messageRefused'), { stages: renewal.wider.refused.map((s) => t(`aiShort.${s}`)).join(', ') })]
+              : []),
+          ]
+        : []),
+      '',
+      t('renewal.messageClosing'),
+    ].join('\n');
+
   // Put the extra use the client asked for into the (draft) terms.
   const addExtraToTerms = () => setRequest((r) => ({ ...r, ...extra.expanded, talent: r.talent, client: r.client }));
   const extraMessage =
@@ -482,6 +524,36 @@ function Panel({ languageButton }) {
               {t('takedown.renew')}
             </Button>
           </ButtonGroup>
+        </SectionMessage>
+      )}
+      {renewal && !graph.loading && (
+        <SectionMessage
+          appearance="information"
+          title={
+            renewal.days >= 0
+              ? fmt(t('renewal.titleEnds'), { days: renewal.days })
+              : fmt(t('renewal.titleEnded'), { date: job.endDate })
+          }
+        >
+          <Text>{t('renewal.body')}</Text>
+          <DynamicTable
+            rows={[
+              ['asIs', renewal.fee],
+              ...(renewal.wider ? [['wider', renewal.wider.fee]] : []),
+            ].map(([k, v]) => ({
+              key: k,
+              cells: [
+                { key: 'l', content: t(`renewal.${k}`) },
+                { key: 'p', content: `${renewal.startDate} – ${renewal.endDate || '—'}` },
+                { key: 'v', content: <Strong>{money(v)}</Strong> },
+              ],
+            }))}
+          />
+          <Label labelFor="renewal-message">{t('renewal.messageLabel')}</Label>
+          <TextArea id="renewal-message" value={renewalMessage} isReadOnly resize="auto" minimumRows={12} />
+          <Button onClick={() => reopen(true)} isDisabled={saving}>
+            {t('takedown.renew')}
+          </Button>
         </SectionMessage>
       )}
       {afterEnd === 'removed' && (
@@ -884,6 +956,21 @@ function Panel({ languageButton }) {
                 ))}
               </Stack>
             )}
+            <Stack space="space.050">
+              <Strong>{t('trail.docsTitle')}</Strong>
+              {(graph.documents || []).length ? (
+                <List type="unordered">
+                  {graph.documents.map((d) => (
+                    <ListItem key={d.url}>
+                      <Link href={d.url}>{d.title}</Link>
+                      {` — ${d.confluence ? t('trail.docConfluence') : t('trail.docWeb')}, ${fmt(t('trail.docFrom'), { keys: d.keys.join(', ') })}`}
+                    </ListItem>
+                  ))}
+                </List>
+              ) : (
+                <Text>{t('trail.docsNone')}</Text>
+              )}
+            </Stack>
             <Stack space="space.050">
               <Strong>{t('trail.peopleTitle')}</Strong>
               {(graph.handlers || []).length ? (

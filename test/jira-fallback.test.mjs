@@ -3,7 +3,9 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 
-mock.module('@forge/bridge', { namedExports: { requestJira: async () => ({ ok: false, status: 500 }) } });
+mock.module('@forge/bridge', {
+  namedExports: { requestJira: async () => ({ ok: false, status: 500 }), requestTeamworkGraph: async () => ({}) },
+});
 const { jiraTrail, jiraComments, jiraHandlers, jiraSpaceItems, setRequestForTests } = await import(
   '../src/frontend/main-ui-kit/lib/jira-fallback.js'
 );
@@ -114,4 +116,39 @@ test('space items: same node shape as the graph', async () => {
 test('errors from Jira are thrown, so the panel can report them', async () => {
   setRequestForTests(async () => ({ ok: false, status: 403, json: async () => ({}) }));
   await assert.rejects(() => jiraComments('1', SITE, 'VA-1'), /HTTP 403/);
+});
+
+test('jiraRemoteLinks reads the links of every work item and keeps the key', async () => {
+  const { jiraRemoteLinks } = await import('../src/frontend/main-ui-kit/lib/jira-fallback.js');
+  const LINKS = {
+    1: [{ object: { title: 'Narration script', url: 'https://example.atlassian.net/wiki/spaces/VA/pages/1' } }],
+    2: [{ object: { title: 'Campaign brief', url: 'https://example.atlassian.net/wiki/spaces/MK/pages/2' } }],
+  };
+  setRequestForTests(async (path) => {
+    const m = /\/issue\/(\d+)\/remotelink$/.exec(path);
+    if (!m) return { ok: false, status: 404 };
+    return { ok: true, json: async () => LINKS[m[1]] || [] };
+  });
+  const links = await jiraRemoteLinks([{ id: 1, key: 'VA-1' }, { id: 2, key: 'NWM-1' }, { id: 3, key: 'NWM-2' }]);
+  setRequestForTests(null);
+  assert.deepEqual(links, [
+    { key: 'VA-1', title: 'Narration script', url: 'https://example.atlassian.net/wiki/spaces/VA/pages/1' },
+    { key: 'NWM-1', title: 'Campaign brief', url: 'https://example.atlassian.net/wiki/spaces/MK/pages/2' },
+  ]);
+});
+
+test('groupDocuments merges links to the same page and puts Confluence pages first', async () => {
+  const { groupDocuments } = await import('../src/frontend/main-ui-kit/lib/twg.js');
+  const docs = groupDocuments([
+    { key: 'NWM-2', title: 'Agency site', url: 'https://agency.example/rates' },
+    { key: 'NWM-2', title: 'Page', url: 'https://example.atlassian.net/wiki/pages/viewpage.action?pageId=2' },
+    { key: 'NWM-1', title: 'Campaign brief', url: 'https://example.atlassian.net/wiki/spaces/MK/pages/2' },
+    { key: 'NWM-2', title: 'Campaign brief', url: 'https://example.atlassian.net/wiki/spaces/MK/pages/2' },
+    { key: 'NWM-3', title: 'No url', url: '' },
+    { key: 'NWM-1', title: 'Page', url: 'https://example.atlassian.net/wiki/pages/viewpage.action?pageId=2' },
+  ]);
+  assert.deepEqual(docs, [
+    { title: 'Campaign brief', url: 'https://example.atlassian.net/wiki/spaces/MK/pages/2', confluence: true, keys: ['NWM-2', 'NWM-1'] },
+    { title: 'Agency site', url: 'https://agency.example/rates', confluence: false, keys: ['NWM-2'] },
+  ]);
 });

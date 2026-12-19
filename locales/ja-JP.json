@@ -7,7 +7,11 @@
     "loading": "読み込み中…",
     "error": "エラーが発生しました",
     "summaryTitle": "Talk Isn't Cheap",
-    "summaryLabel": "声の使用範囲とAIの同意"
+    "summaryLabel": "声の使用範囲とAIの同意",
+    "macroTitle": "Talk Isn't Cheap：使用条件",
+    "macroDescription": "声の仕事に記録した使用条件とAI同意を表示します",
+    "gadgetTitle": "Talk Isn't Cheap：声の使用期限",
+    "gadgetDescription": "期限が近い・切れたままの使用許諾と、更新の見込み"
   },
   "status": {
     "draft": "下書き",
@@ -306,6 +310,43 @@
     "askText": "この録音の使用期限は{date}で終わりました。手元のコピーを削除し、公開済みの素材（{work}）からも外してください。更新が必要な場合はお知らせください。",
     "openTeam": "紐づいたチームを開く",
     "you": "あなた",
-    "introJira": "見られるすべてのスペースから、この案件に直接、または別の作業を1つはさんでリンクしている作業です。Jiraの課題リンクから読んでいます。それぞれ、記録した条件の外の使い道がないかを確かめます。"
+    "introJira": "見られるすべてのスペースから、この案件に直接、または別の作業を1つはさんでリンクしている作業です。Jiraの課題リンクから読んでいます。それぞれ、記録した条件の外の使い道がないかを確かめます。",
+    "docsTitle": "この仕事に関するページ",
+    "docConfluence": "Confluenceのページ",
+    "docWeb": "Webのリンク",
+    "docFrom": "{keys} からリンク",
+    "docsNone": "この仕事にConfluenceのページやWebのリンクはありません。"
+  },
+  "macro": {
+    "title": "使用条件",
+    "empty": "このマクロを編集して、声の仕事の課題キー（例：VA-10）を入れてください。",
+    "heading": "使用条件：{key}",
+    "badKey": "「{key}」は課題キーではありません。VA-10 のように入れてください。",
+    "noAccess": "Jiraで {key} を開く権限がないため、条件は表示されません。",
+    "noTerms": "この仕事にはまだ使用条件が記録されていません。",
+    "allowed": "使ってよい媒体",
+    "outside": "これ以外に使うときは新しい条件が必要です。使い回す前に事務所に確認してください。"
+  },
+  "renewal": {
+    "titleEnds": "更新：あと{days}日で期限が切れます",
+    "titleEnded": "更新：{date}に期限が切れました",
+    "body": "期限が切れたまま録音が使われ続ける前に、依頼主に更新を提案しましょう。同じ録音の使用を延ばすだけなので、収録料はかかりません。",
+    "asIs": "同じ条件で更新",
+    "wider": "すでに始まっている使い方も含めて更新",
+    "messageLabel": "依頼主に送る更新の提案",
+    "messageOpening": "{client} ご担当者様",
+    "messageEnds": "この録音の使用期限は {date} です（あと{days}日）。",
+    "messageEnded": "この録音の使用期限は {date} で終了しました。",
+    "messageAsIs": "同じ条件で {term}（{start} 〜 {end}）お使いいただく場合、更新料は {fee} です。",
+    "messageWider": "現在の条件に含まれない使い方も始まっているようです。それも含めて更新する場合は {fee} です：",
+    "messageClosing": "どちらにされるか、または録音を取り下げるかをお知らせください。",
+    "column": "更新の提案",
+    "stat": "更新の見込み（60日以内）"
+  },
+  "gadget": {
+    "ending": "60日以内に期限",
+    "state": "状態",
+    "daysLeft": "あと{days}日",
+    "none": "対応が必要な使用許諾はありません。"
   }
 }

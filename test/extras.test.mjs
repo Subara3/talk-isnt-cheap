@@ -15,6 +15,7 @@ import {
   licenceText,
   talentKey,
   RATE_CARD_PRESETS,
+  renewalOffer,
 } from '../src/frontend/main-ui-kit/lib/extras.js';
 import { deliveryBlocker, toProperty } from '../src/frontend/main-ui-kit/lib/property.js';
 
@@ -126,4 +127,31 @@ test('E: the licence confirmation lists every term, in English and Japanese', ()
 
 test('F: every currency has example rates', () => {
   for (const c of ['USD', 'EUR', 'GBP', 'JPY']) assert.ok(RATE_CARD_PRESETS[c].sessionBase > 0);
+});
+
+test('G: a renewal is offered 60 days before the end, priced without a new session fee', () => {
+  const req = { ...base(), media: ['internal'], termMonths: 12, startDate: '2026-02-01', territory: 'local', exclusive: false };
+  const rec = { status: 'granted', endDate: '2027-02-01', request: req };
+  assert.equal(renewalOffer(rec, DEFAULT_RATE_CARD, '2026-11-01'), null); // 92 days left: too early
+  const offer = renewalOffer(rec, DEFAULT_RATE_CARD, '2026-12-19');
+  assert.equal(offer.days, 44);
+  assert.equal(offer.startDate, '2027-02-01');
+  assert.equal(offer.endDate, '2028-02-01');
+  const q = quote({ ...req, startDate: '2027-02-01' }, DEFAULT_RATE_CARD);
+  assert.equal(offer.fee, Math.round((q.usage + q.ai) * 100) / 100);
+  assert.ok(offer.fee < q.total);
+  assert.equal(offer.wider, null);
+});
+
+test('G: an ended licence renews from today; a wider renewal covers uses already under way but not refused AI', () => {
+  const req = { ...base(), media: ['internal'], termMonths: 12, startDate: '2025-12-04', territory: 'local', exclusive: false };
+  const rec = { status: 'granted', endDate: '2026-12-04', request: req };
+  const signals = uncoveredSignals(req, [{ content: 'Marketing will boost it as a paid ad, and make an AI voice version in Spanish.' }]);
+  const offer = renewalOffer(rec, DEFAULT_RATE_CARD, '2026-12-19', signals, ['generation']);
+  assert.equal(offer.days, -15);
+  assert.equal(offer.startDate, '2026-12-19');
+  assert.ok(offer.wider.fee > offer.fee);
+  assert.ok(offer.wider.changes.includes('ads'));
+  assert.ok(offer.wider.refused.includes('generation'));
+  assert.equal(renewalOffer({ ...rec, afterEnd: { state: 'removed' } }, DEFAULT_RATE_CARD, '2026-12-19'), null);
 });

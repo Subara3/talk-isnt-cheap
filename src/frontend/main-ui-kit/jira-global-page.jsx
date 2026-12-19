@@ -43,7 +43,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke, requestJira } from '@forge/bridge';
 import { AI_STAGES, MEDIA, TERMS, TERRITORIES, daysUntil } from './lib/rights';
-import { CURRENCIES, POLICY_ANSWERS, RATE_CARD_PRESETS, takedownState } from './lib/extras';
+import { CURRENCIES, POLICY_ANSWERS, RATE_CARD_PRESETS, takedownState, renewalOffer } from './lib/extras';
 import { LocaleRoot, fmt, formatMoney, valueOf } from './lib/ui';
 
 const statStyle = xcss({
@@ -415,7 +415,13 @@ function Ledger({ languageButton }) {
     const granted = data.jobs
       .filter((j) => j.status === 'granted')
       .sort((a, b) => (a.issueKey < b.issueKey ? -1 : 1));
-    const withDays = granted.map((j) => ({ ...j, days: daysUntil(j.endDate, now), after: takedownState(j, now) }));
+    const withDays = granted.map((j) => ({
+      ...j,
+      days: daysUntil(j.endDate, now),
+      after: takedownState(j, now),
+      renewal: renewalOffer(j, data.rateCard, now),
+    }));
+    const renewals = withDays.filter((j) => j.renewal);
     return {
       granted: withDays,
       drafts: data.jobs.filter((j) => j.status !== 'granted').length,
@@ -423,6 +429,7 @@ function Ledger({ languageButton }) {
       perpetual: granted.filter((j) => j.request.termMonths === 0).length,
       aiAllowed: granted.filter((j) => AI_STAGES.some((s) => j.request.ai[s] === 'allow')).length,
       endedOpen: withDays.filter((j) => j.after === 'open').length,
+      renewalValue: renewals.reduce((sum, j) => sum + j.renewal.fee, 0),
     };
   }, [data]);
 
@@ -489,6 +496,7 @@ function Ledger({ languageButton }) {
         key: 'days',
         content: j.days < 0 ? <Lozenge appearance="removed">{t('ledger.expired')}</Lozenge> : <Lozenge appearance="moved">{String(j.days)}</Lozenge>,
       },
+      { key: 'renewal', content: j.renewal ? formatMoney(j.renewal.fee, j.renewal.currency, locale) : '' },
       {
         key: 'after',
         content:
@@ -528,6 +536,7 @@ function Ledger({ languageButton }) {
         <Stat label={t('ledger.statPerpetual')} value={derived.perpetual} />
         <Stat label={t('ledger.statAi')} value={derived.aiAllowed} />
         <Stat label={t('ledger.statEndedOpen')} value={derived.endedOpen} />
+        <Stat label={t('renewal.stat')} value={formatMoney(derived.renewalValue, data.rateCard?.currency || 'USD', locale)} />
       </Inline>
       {derived.drafts > 0 && <Text>{fmt(t('ledger.drafts'), { count: derived.drafts })}</Text>}
 
@@ -559,6 +568,7 @@ function Ledger({ languageButton }) {
                   { key: 'client', content: t('ledger.client') },
                   { key: 'ends', content: t('ledger.ends') },
                   { key: 'days', content: t('ledger.daysLeft') },
+                  { key: 'renewal', content: t('renewal.column') },
                   { key: 'after', content: t('takedown.column') },
                 ],
               }}

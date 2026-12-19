@@ -28,6 +28,31 @@ modules:
         i18n: app.summaryTitle
       label:
         i18n: app.summaryLabel
+  # Dashboard gadget: licences ending, ended without a take-down, and renewals due.
+  jira:dashboardGadget:
+    - key: licences-gadget
+      resource: main-ui-kit/entry-5
+      resolver:
+        function: resolver
+      render: native
+      title:
+        i18n: app.gadgetTitle
+      description:
+        i18n: app.gadgetDescription
+      thumbnail: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  # Confluence macro: the usage rights of one job on a script, contract or brief page.
+  macro:
+    - key: usage-rights-macro
+      resource: main-ui-kit/entry-4
+      resolver:
+        function: resolver
+      render: native
+      title:
+        i18n: app.macroTitle
+      description:
+        i18n: app.macroDescription
+      icon: resource:icons;mic.svg
+      config: true
   # Blocks a workflow transition (e.g. to "Delivered") until the usage terms
   # are recorded, any refused AI consent is re-confirmed, and no other
   # client's exclusive licence is broken.
@@ -129,6 +154,8 @@ resources:
       entry: jira-global-page.jsx
       entry-2: jira-issue-panel.jsx
       entry-3: jira-issue-context.jsx
+      entry-4: confluence-macro.jsx
+      entry-5: jira-dashboard-gadget.jsx
 permissions:
   scopes:
     # Forge Key-Value Storage for job records, the rate card and language preference.
@@ -147,6 +174,7 @@ permissions:
     - read:graph:project:jira
     - read:graph:user:atlassian
     - read:graph:team:atlassian
+    - read:graph:issue-remote-link:jira
 translations:
   resources:
     - key: en-US
@@ -161,3 +189,9 @@ app:
     memoryMB: 256
     architecture: arm64
   id: ari:cloud:ecosystem::app/d1ee23b7-7f82-4c07-80ea-d1f583fe91ed
+  # One installation for Jira and Confluence, so the macro reads the same records.
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false

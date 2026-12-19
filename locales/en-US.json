@@ -7,7 +7,11 @@
     "loading": "Loading…",
     "error": "Something went wrong",
     "summaryTitle": "Talk Isn't Cheap",
-    "summaryLabel": "Voice usage & AI consent"
+    "summaryLabel": "Voice usage & AI consent",
+    "macroTitle": "Talk Isn't Cheap: usage rights",
+    "macroDescription": "Shows the recorded usage terms and AI consent of a voice job",
+    "gadgetTitle": "Talk Isn't Cheap: voice licences",
+    "gadgetDescription": "Licences ending soon, ended without a take-down, and renewals due"
   },
   "status": {
     "draft": "Draft",
@@ -306,6 +310,43 @@
     "askText": "The usage licence for this recording ended on {date}. Please delete any copies you keep and remove the recording from published material ({work}), or tell us if a renewal is needed.",
     "openTeam": "Open the linked team",
     "you": "You",
-    "introJira": "Work in any space you can see that links to this job, directly or through one other work item. Read from Jira's issue links. Each one is checked for uses outside the recorded terms."
+    "introJira": "Work in any space you can see that links to this job, directly or through one other work item. Read from Jira's issue links. Each one is checked for uses outside the recorded terms.",
+    "docsTitle": "Pages about this work",
+    "docConfluence": "Confluence page",
+    "docWeb": "web link",
+    "docFrom": "linked from {keys}",
+    "docsNone": "No Confluence pages or web links on this work."
+  },
+  "macro": {
+    "title": "Usage rights",
+    "empty": "Edit this macro and enter the work item key of a voice job (for example VA-10).",
+    "heading": "Usage rights: {key}",
+    "badKey": "\"{key}\" is not a work item key. Enter a key like VA-10.",
+    "noAccess": "You cannot open {key} in Jira, so its terms are not shown.",
+    "noTerms": "No usage terms are recorded on this job yet.",
+    "allowed": "Licensed for",
+    "outside": "Any other use needs new terms. Ask the agency before you reuse this recording."
+  },
+  "renewal": {
+    "titleEnds": "Renewal: the licence ends in {days} days",
+    "titleEnded": "Renewal: the licence ended on {date}",
+    "body": "Offer the client a renewal before the recording keeps running without a licence. A renewal licenses the same recording again, so there is no new session fee.",
+    "asIs": "Renew the same terms",
+    "wider": "Renew with the uses already under way",
+    "messageLabel": "Renewal offer to send to the client",
+    "messageOpening": "Hello {client},",
+    "messageEnds": "The licence for this recording ends on {date} ({days} days from now).",
+    "messageEnded": "The licence for this recording ended on {date}.",
+    "messageAsIs": "To keep using it on the same terms for {term} ({start} to {end}), the renewal fee is {fee}.",
+    "messageWider": "Your teams are also using it in ways the current terms do not cover. A renewal that includes them is {fee}:",
+    "messageClosing": "Let us know which option you would like, or if the recording should be taken down instead.",
+    "column": "Renewal offer",
+    "stat": "Renewals due (60 days)"
+  },
+  "gadget": {
+    "ending": "Ending in 60 days",
+    "state": "State",
+    "daysLeft": "{days} days left",
+    "none": "No licence needs attention."
   }
 }

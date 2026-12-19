@@ -171,11 +171,15 @@ export function mergeNodes(...lists) {
  *              and the outbound direction.
  *   handlers - people who viewed or updated a set of work items (activity
  *              relationships), to ask them to delete copies after a licence ends.
+ *   remoteLinks - pages linked from the job and from every work item on its
+ *              trail (Confluence pages and web links), so the panel can show
+ *              the briefs and plans that reuse the recording.
  */
 export const QUERY_KEYS = {
   trail: 'dde77a7e-bc5d-41e8-aea4-20c5ecd50c65',
   handlers: '2a74506a-cf88-4731-acac-fdbe11ed58ad',
   spaceTeams: 'beeb82c1-6951-4fdd-95df-1ed013f0b206',
+  remoteLinks: '991b7ee7-0da5-44c2-8fec-46e8410e66e2',
 };
 
 const CYPHER_NODE = `
@@ -186,6 +190,7 @@ const CYPHER_NODE = `
       ... on JiraWorkItem { id issueId key summary description webUrl resolvedAt status { name } }
       ... on AtlassianUser { accountId name }
       ... on AtlassianTeam { id displayName profileUrl }
+      ... on JiraWorkItemRemoteLink { id title webUrl relationship }
     }
   }`;
 
@@ -258,6 +263,58 @@ export async function handlersOf(cloudId, issueIds) {
   }
   return [...people.values()];
 }
+
+/**
+ * Pages linked from the given work items: Confluence pages and web links.
+ * Returns [{ title, url, confluence, keys: [work item keys] }], Confluence first.
+ */
+export async function documentsOf(cloudId, issueIds) {
+  const aris = [...new Set(issueIds.map(String))].map((id) => issueAri(cloudId, id));
+  if (!aris.length) return [];
+  const rows = await customRows(QUERY_KEYS.remoteLinks, { aris });
+  return groupDocuments(rows.map((r) => ({ key: r.w?.key, title: r.l?.title, url: r.l?.webUrl })));
+}
+
+/**
+ * Group links by page and keep the work item keys each one is linked from.
+ * A Confluence page that mentions a work item gets a "mentioned in" link from
+ * Confluence itself, often next to a link someone added by hand, with a
+ * different URL for the same page. Both are merged by the page id, keeping
+ * the more descriptive title (the graph names mention links just "Page").
+ */
+export function groupDocuments(links) {
+  const docs = new Map();
+  for (const l of links) {
+    if (!l.url) continue;
+    const id = confluencePageId(l.url);
+    const key = id ? `confluence:${id}` : l.url;
+    const d = docs.get(key) || { title: '', url: l.url, confluence: Boolean(id) || isConfluenceUrl(l.url), keys: [] };
+    if (betterTitle(l.title, d.title)) {
+      d.title = l.title;
+      d.url = l.url;
+    }
+    if (l.key && !d.keys.includes(l.key)) d.keys.push(l.key);
+    docs.set(key, d);
+  }
+  return [...docs.values()]
+    .map((d) => ({ ...d, title: d.title || d.url }))
+    .sort((a, b) => Number(b.confluence) - Number(a.confluence) || a.title.localeCompare(b.title));
+}
+
+const GENERIC_TITLES = new Set(['', 'page', 'confluence page']);
+const betterTitle = (candidate, current) =>
+  Boolean(candidate) &&
+  (!current || (GENERIC_TITLES.has(String(current).toLowerCase()) && !GENERIC_TITLES.has(String(candidate).toLowerCase())));
+
+/** The Confluence page id in a page URL (/wiki/spaces/X/pages/123/... or viewpage.action?pageId=123). */
+export function confluencePageId(url) {
+  const s = String(url || '');
+  if (!/\/wiki\//.test(s)) return null;
+  const m = /\/pages\/(\d+)/.exec(s) || /[?&]pageId=(\d+)/.exec(s);
+  return m ? m[1] : null;
+}
+
+export const isConfluenceUrl = (url) => /\/wiki\//.test(String(url || ''));
 
 /**
  * Atlassian teams linked to a Jira space. Tries the curated query first and

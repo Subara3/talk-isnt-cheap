@@ -92,6 +92,27 @@ function publicChecks(checks, visibleGrants) {
 resolver.define('getSummary', async ({ context }) => {
   const issueId = context.extension.issue.id;
   await fetchIssueAsUser(issueId); // authorization check
+  return summaryOf(issueId);
+});
+
+/**
+ * Usage rights for the Confluence macro. The page names a work item by key;
+ * it is fetched as the viewer, so a page never shows terms of a job the
+ * viewer cannot open in Jira.
+ */
+resolver.define('getMacroJob', async ({ payload }) => {
+  const key = String(payload?.issueKey || '').trim().toUpperCase();
+  if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(key)) return { error: 'badKey' };
+  let issue;
+  try {
+    issue = await fetchIssueAsUser(key); // authorization check
+  } catch {
+    return { error: 'noAccess', issueKey: key };
+  }
+  return { issueKey: issue.key, issueSummary: issue.fields.summary, ...(await summaryOf(issue.id)) };
+});
+
+async function summaryOf(issueId) {
   const job = await getJob(issueId);
   if (!job) return { job: null, blocker: 'noTerms', conflicts: [] };
   const checks = await checksFor(job);
@@ -104,7 +125,7 @@ resolver.define('getSummary', async ({ context }) => {
     clashes: checks.clashes.length,
     blocker: deliveryBlocker(job, checks.check, checks.exCheck),
   };
-});
+}
 
 /**
  * Save the usage request. `grant: true` records it in the ledger as agreed

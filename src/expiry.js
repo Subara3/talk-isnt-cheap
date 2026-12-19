@@ -11,10 +11,10 @@
  */
 import api, { route } from '@forge/api';
 import { kvs } from '@forge/kvs';
-import { allJobs, putJob, JOB_PREFIX } from './store';
+import { allJobs, putJob, getRateCard, JOB_PREFIX } from './store';
 import { addNote } from './sync';
 import { daysUntil } from './frontend/main-ui-kit/lib/rights';
-import { takedownState } from './frontend/main-ui-kit/lib/extras';
+import { takedownState, renewalOffer } from './frontend/main-ui-kit/lib/extras';
 
 const REMIND_DAYS = 30;
 
@@ -27,7 +27,7 @@ const REMIND_DAYS = 30;
  */
 export async function run() {
   const today = new Date().toISOString().slice(0, 10);
-  const jobs = await dropDeleted(await allJobs());
+  const [jobs, card] = await Promise.all([allJobs().then(dropDeleted), getRateCard()]);
   let reminded = 0;
 
   for (const job of jobs) {
@@ -43,9 +43,15 @@ export async function run() {
     if (!ended && job.remindedFor === `${job.endDate}:ended`) continue;
     if (ended && takedownState(job, today) !== 'open') continue; // already handled
 
+    // The same renewal the panel offers (same terms, no new session fee).
+    const offer = renewalOffer(job, card, today);
+    const renewalLine = offer
+      ? `Renewal on the same terms for ${offer.termMonths} months: ${offer.fee.toFixed(2)} ${offer.currency}. The panel has the offer ready to send.`
+      : null;
+
     await addNote(
       job.issueId,
-      ended
+      (ended
         ? [
             `The usage licence for ${who}'s recording (${client}) ended on ${job.endDate}.`,
             'Ask the client to take the recording down, or agree a renewal. Then record what happened in the Talk Isn\'t Cheap panel: until then this job stays open in the rights ledger.',
@@ -54,6 +60,7 @@ export async function run() {
             `The usage licence for ${who}'s recording (${client}) ends on ${job.endDate}, in ${days} days.`,
             'Agree a renewal with the client, or confirm that the recording will be taken down.',
           ]
+      ).concat(renewalLine ? [renewalLine] : [])
     );
     await putJob({ ...job, remindedFor: mark });
     reminded += 1;

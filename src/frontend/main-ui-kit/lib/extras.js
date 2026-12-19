@@ -7,12 +7,13 @@
  *   D. exclusivityClashes()  find exclusive licences this job would break
  *   E. licenceText()         a licence confirmation to send to the client
  *   F. RATE_CARD_PRESETS     example rates per currency
+ *   G. renewalOffer()        price a renewal before a licence runs out
  *
  * Like rights.js, nothing here talks to Forge or the network, so the same
  * rules run in the panel, in the backend (issue property and validator) and
  * in the unit tests.
  */
-import { AI_STAGES, quote, endDate } from './rights.js';
+import { AI_STAGES, quote, endDate, daysUntil } from './rights.js';
 
 // ---------------------------------------------------------------------------
 // A. Extra use requested by the client
@@ -364,3 +365,62 @@ export const RATE_CARD_PRESETS = {
 };
 
 export const CURRENCIES = Object.keys(RATE_CARD_PRESETS);
+
+// ---------------------------------------------------------------------------
+// G. Renewal offer
+// ---------------------------------------------------------------------------
+
+/** Days before the end date from which a renewal is offered. */
+export const RENEWAL_WINDOW_DAYS = 60;
+
+const cents = (n) => Math.round(n * 100) / 100;
+/** A renewal licenses the existing recording again: no new session fee. */
+const renewalFee = (req, card) => {
+  const q = quote(req, card);
+  return cents(q.usage + q.ai);
+};
+
+/**
+ * A renewal to offer the client before (or just after) a licence ends.
+ *
+ * The same terms again for the same length (a year when the original term
+ * is unknown), starting when the licence ends, or today if it has already
+ * ended. When the client's teams already use the recording outside the terms
+ * (the signals from comments and the voice trail), a second, wider renewal
+ * covers those uses too, still without the AI uses the talent refused.
+ *
+ * @param {object} record stored job record
+ * @param {object} card rate card in force
+ * @param {string} today YYYY-MM-DD
+ * @param {object[]} signals uncovered uses (see uncoveredSignals)
+ * @param {string[]} refusedStages AI stages the talent refused
+ * @returns {null|{days:number, startDate:string, endDate:string|null, termMonths:number,
+ *   fee:number, currency:string, wider:null|{fee:number, changes:string[], refused:string[]}}}
+ */
+export function renewalOffer(record, card, today, signals = [], refusedStages = []) {
+  if (!record || record.status !== 'granted' || !record.endDate || !card) return null;
+  const state = takedownState(record, today);
+  if (state === 'removed' || state === 'renewed') return null;
+  const days = daysUntil(record.endDate, today);
+  if (days === null || days > RENEWAL_WINDOW_DAYS) return null;
+
+  const r = record.request || {};
+  const termMonths = r.termMonths || 12;
+  const startDate = days >= 0 ? record.endDate : today;
+  const renewal = { ...r, ai: { ...(r.ai || {}) }, termMonths, startDate };
+
+  let wider = null;
+  const ex = extraUse(renewal, signals, card, refusedStages);
+  if (ex && ex.changes.length) {
+    wider = { fee: renewalFee(ex.expanded, card), changes: ex.changes, refused: ex.refused };
+  }
+  return {
+    days,
+    startDate,
+    endDate: endDate(startDate, termMonths),
+    termMonths,
+    fee: renewalFee(renewal, card),
+    currency: card.currency,
+    wider,
+  };
+}
