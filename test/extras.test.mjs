@@ -1,0 +1,129 @@
+// Unit tests for src/frontend/main-ui-kit/lib/extras.js.
+// Run with:  node --test test/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DEFAULT_RATE_CARD, quote, uncoveredSignals } from '../src/frontend/main-ui-kit/lib/rights.js';
+import {
+  expandRequest,
+  extraUse,
+  policyFor,
+  policyConflicts,
+  applyPolicy,
+  takedownState,
+  exclusivityClashes,
+  exclusiveCheck,
+  licenceText,
+  talentKey,
+  RATE_CARD_PRESETS,
+} from '../src/frontend/main-ui-kit/lib/extras.js';
+import { deliveryBlocker, toProperty } from '../src/frontend/main-ui-kit/lib/property.js';
+
+const base = () => ({
+  talent: 'Aoi Mori',
+  client: 'Northwind Foods',
+  lines: 12,
+  media: ['internal'],
+  termMonths: 12,
+  startDate: '2027-01-01',
+  territory: 'local',
+  exclusive: false,
+  ai: { training: 'deny', generation: 'deny', use: 'deny' },
+});
+
+test('A: "just post it, boost it, use it abroad" adds media and territory and has a price', () => {
+  const signals = uncoveredSignals(base(), [
+    { content: 'Great reception! Can we also put it on YouTube?' },
+    { content: 'Marketing wants to boost the post as an ad.' },
+    { content: 'Our overseas branches would like to use it too.' },
+  ]);
+  const x = extraUse(base(), signals, DEFAULT_RATE_CARD);
+  assert.deepEqual(x.expanded.media.sort(), ['ads', 'internal', 'streaming']);
+  assert.equal(x.expanded.territory, 'world');
+  assert.equal(x.current, quote(base(), DEFAULT_RATE_CARD).total);
+  assert.ok(x.extra > 0);
+  // The lines did not change: only the value of the job did.
+  assert.equal(x.expanded.lines, 12);
+});
+
+test('A: AI uses refused by the talent are not priced, but listed', () => {
+  const signals = uncoveredSignals(base(), [{ content: 'Could we make the fixes with an AI voice model instead?' }]);
+  const x = extraUse(base(), signals, DEFAULT_RATE_CARD, ['generation']);
+  assert.deepEqual(x.refused, ['generation', 'use']);
+  assert.equal(x.expanded.ai.generation, 'deny');
+  assert.equal(x.extra, 0);
+});
+
+test('A: an AI version in another language is a synthetic voice', () => {
+  const signals = uncoveredSignals(base(), [{ content: 'We would like an English version made with AI dubbing.' }]);
+  assert.ok(signals.some((s) => s.signal === 'aiLanguage'));
+  assert.equal(expandRequest(base(), signals).ai.generation, 'allow');
+});
+
+test('A: nothing new asked means no extra use', () => {
+  assert.equal(extraUse(base(), [], DEFAULT_RATE_CARD), null);
+});
+
+test('B: the standing policy is found by name, ignoring case and spaces', () => {
+  const policies = [{ name: ' aoi  MORI ', ai: { training: 'deny', generation: 'deny', use: 'ask' } }];
+  assert.ok(policyFor(base(), policies));
+  assert.equal(talentKey(' Aoi  Mori '), 'aoi mori');
+});
+
+test('B: allowing what the policy refuses is a conflict; "not asked" is filled from the policy', () => {
+  const policy = { name: 'Aoi Mori', ai: { training: 'deny', generation: 'allow', use: 'ask' } };
+  const req = { ...base(), ai: { training: 'allow', generation: 'unset', use: 'unset' } };
+  assert.deepEqual(policyConflicts(req, policy), [{ source: 'policy', stage: 'training' }]);
+  assert.deepEqual(applyPolicy(req, policy).ai, { training: 'allow', generation: 'allow', use: 'unset' });
+});
+
+test('C: an ended licence stays open until the take-down or renewal is recorded', () => {
+  const rec = { status: 'granted', endDate: '2026-12-03' };
+  assert.equal(takedownState(rec, '2026-12-19'), 'open');
+  assert.equal(takedownState(rec, '2026-11-01'), 'none');
+  assert.equal(takedownState({ ...rec, afterEnd: { state: 'removed' } }, '2026-12-19'), 'removed');
+  assert.equal(takedownState({ status: 'granted', endDate: null }, '2026-12-19'), 'none');
+});
+
+test('D: another client holding TV exclusivity blocks a TV job for the same voice', () => {
+  const held = {
+    issueKey: 'VA-6',
+    status: 'granted',
+    endDate: '2027-01-11',
+    request: { ...base(), talent: 'Mika Sato', client: 'Blue Gate Agency', media: ['tv', 'ads'], exclusive: true, startDate: '2026-07-11', termMonths: 6 },
+  };
+  const req = { ...base(), talent: 'mika sato', client: 'Seaside Mart', media: ['tv'], startDate: '2026-12-20', termMonths: 6 };
+  const clashes = exclusivityClashes(req, [held], 'VA-9');
+  assert.equal(clashes.length, 1);
+  assert.deepEqual(clashes[0].media, ['tv']);
+  assert.equal(exclusiveCheck(req, clashes), 'clash');
+  assert.equal(exclusiveCheck({ ...req, exclusiveCleared: true }, clashes), 'cleared');
+  // After the exclusive licence ends there is no clash.
+  assert.equal(exclusivityClashes({ ...req, startDate: '2027-02-01' }, [held], 'VA-9').length, 0);
+  // A different medium does not clash.
+  assert.equal(exclusivityClashes({ ...req, media: ['game'] }, [held], 'VA-9').length, 0);
+  // The same client may extend its own campaign.
+  assert.equal(exclusivityClashes({ ...req, client: 'Blue Gate Agency' }, [held], 'VA-9').length, 0);
+});
+
+test('D: an exclusivity clash blocks delivery and is written for JQL', () => {
+  const rec = { status: 'granted', request: base(), quote: { total: 1, currency: 'USD' } };
+  assert.equal(deliveryBlocker(rec, 'ok', 'clash'), 'exclusive');
+  assert.equal(deliveryBlocker(rec, 'ok', 'cleared'), null);
+  assert.equal(toProperty(rec, 'ok', 'clash').exclusiveCheck, 'clash');
+  assert.equal(toProperty({ ...rec, afterEnd: { state: 'removed' } }, 'ok').afterEnd, 'removed');
+});
+
+test('E: the licence confirmation lists every term, in English and Japanese', () => {
+  const rec = { issueKey: 'VA-1', summary: 'Demo', endDate: '2028-01-01', request: base(), quote: { total: 702, currency: 'USD' } };
+  const money = (n, c) => `${n} ${c}`;
+  const en = licenceText(rec, 'en', money);
+  assert.match(en, /Training an AI model on the voice: not permitted/);
+  assert.match(en, /2027-01-01 to 2028-01-01/);
+  assert.match(en, /702 USD/);
+  const ja = licenceText(rec, 'ja', money);
+  assert.match(ja, /声でAIモデルを学習させること: 許可しない/);
+});
+
+test('F: every currency has example rates', () => {
+  for (const c of ['USD', 'EUR', 'GBP', 'JPY']) assert.ok(RATE_CARD_PRESETS[c].sessionBase > 0);
+});

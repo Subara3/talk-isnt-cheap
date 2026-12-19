@@ -126,7 +126,9 @@
     "world": "全世界での使用",
     "perpetual": "無期限の使用",
     "aiTraining": "AIの学習",
-    "aiGeneration": "AIによる音声の合成"
+    "aiGeneration": "AIによる音声の合成",
+    "web": "Webサイト・SNS",
+    "aiLanguage": "AIによる他言語版"
   },
   "warning": {
     "title": "確認してほしい条件",
@@ -159,7 +161,9 @@
     "drafts": "未確認の項目が残っている案件：{count}件",
     "unassigned": "未割り当て",
     "tabJql": "Jiraで検索",
-    "tabSamples": "サンプル案件"
+    "tabSamples": "サンプル案件",
+    "tabPolicies": "声優のAI方針",
+    "statEndedOpen": "期限切れで未対応"
   },
   "card": {
     "intro": "例の金額が入っています。事務所の料金に置き換えてください。保存できるのはJiraの管理者だけです。",
@@ -170,7 +174,8 @@
     "termFactor": "期間の係数",
     "territoryFactor": "地域の係数",
     "exclusivityFactor": "独占の係数",
-    "aiWeight": "AI利用の段階ごとの係数（収録料に対する倍率）"
+    "aiWeight": "AI利用の段階ごとの係数（収録料に対する倍率）",
+    "preset": "{currency} の例の料金にする"
   },
   "aiShort": {
     "training": "学習",
@@ -183,7 +188,8 @@
     "blockedTitle": "まだ納品できません",
     "noTerms": "この案件の使用条件は、まだ保存されていません。",
     "notRecorded": "使用条件が下書きのままです。納品の前に、合意した条件を記録してください。",
-    "consent": "リンクされた案件で、この声優はAIの利用を断っています。納品の前に、改めて書面で同意を取ってください。"
+    "consent": "この声優は、このAI利用を断っています（リンクされた案件か、声優のAI方針で）。納品の前に、改めて書面で同意を取ってください。",
+    "exclusive": "同じ媒体で、ほかの依頼主がこの声の独占契約を持っています。納品の前に、その依頼主から書面で了承をもらって記録してください。"
   },
   "jql": {
     "intro": "各案件の条件は、Jiraで検索できる項目として保存されています。下のボタンはJiraの通常の検索を開くので、フィルターとして保存したり、ダッシュボードに置いたり、書き出したりできます。",
@@ -192,22 +198,83 @@
     "ending": "60日以内に使用期限が来る案件",
     "perpetual": "無期限の買い切り",
     "drafts": "条件が下書きのままの案件",
-    "fields": "使える項目：voiceStatus, voiceTalent, voiceClient, voiceMedia, voiceTerritory, voiceTerm, voiceExclusive, voiceAiTraining, voiceAiGeneration, voiceAiUse, voiceAiAllowed, voiceConsentCheck, voiceTotal, voiceStarts, voiceEnds"
+    "fields": "使える項目：voiceStatus, voiceTalent, voiceClient, voiceMedia, voiceTerritory, voiceTerm, voiceExclusive, voiceAiTraining, voiceAiGeneration, voiceAiUse, voiceAiAllowed, voiceConsentCheck, voiceExclusiveCheck, voiceAfterEnd, voiceTotal, voiceStarts, voiceEnds",
+    "exclusive": "ほかの依頼主の独占とぶつかる案件",
+    "ended": "期限が切れたまま対応していない案件"
   },
   "samples": {
-    "intro": "プロジェクトに、声の仕事のサンプル案件を8件追加します。リンク、依頼主のコメント、記録済みの条件も入るので、すべての機能を試せます。ふつうの課題なので、ほかの課題と同じように削除できます。",
+    "intro": "プロジェクトに声の仕事の例を10件入れます。リンク、依頼主のコメント、記録済みの条件、3人の声優のAI方針も入るので、すべての機能を試せます。ふつうの作業項目なので、ほかと同じように削除できます。もう一度実行すると、足りないものだけを入れます。",
     "project": "プロジェクト",
     "create": "サンプル案件を追加",
     "creating": "サンプル案件を追加しています…",
-    "done": "追加しました：{keys}"
+    "done": "追加しました：{keys}",
+    "none": "このプロジェクトには、サンプル案件がすべて入っています。声優のAI方針は保存しました。"
   },
   "summary": {
     "conflicts": "リンク先でAIの利用を拒否：{keys}",
-    "openPanel": "条件の入力は、説明の上にある「アプリ」ボタンからTalk Isn't Cheapのパネルを開いて行います。"
+    "openPanel": "条件の入力は、説明の上にある「アプリ」ボタンからTalk Isn't Cheapのパネルを開いて行います。",
+    "policy": "声優のAI方針"
   },
   "reminder": {
     "intro": "毎日、使用期限まで30日を切った案件と、期限が過ぎた案件に、アプリがお知らせのコメントを1回ずつ書き込みます。",
     "run": "今すぐお知らせを書き込む",
     "done": "書き込んだお知らせ：{count}件"
+  },
+  "policy": {
+    "panelTitle": "{name} さんのAI方針",
+    "ask": "都度確認",
+    "deny": "常に断る",
+    "allow": "許可する（有償）",
+    "apply": "まだ聞いていないAIの項目を、この方針で埋める",
+    "conflictTitle": "声優が常に断っている使い方を許可しています",
+    "conflictBody": "{name} さんの方針では「{stage}」を断っています。ここで許可する前に、改めて書面で同意を取ってください。",
+    "intro": "声優ごとの、AIの段階別の答えです。その声優の新しい案件に反映でき、声優が断っている使い方を許可した案件は、改めて書面で同意を取るまで納品できません。",
+    "note": "メモ",
+    "edit": "編集",
+    "delete": "削除",
+    "empty": "まだ方針はありません。",
+    "formTitle": "方針の追加・更新",
+    "save": "方針を保存",
+    "saved": "{name} さんの方針を保存しました。"
+  },
+  "exclusive": {
+    "title": "ほかの依頼主の独占契約とぶつかります",
+    "clearedTitle": "独占契約を持つ依頼主の了承を記録しています",
+    "theirs": "{key}：{client} が、この声の {media} での独占契約を {ends} まで持っています。",
+    "mine": "{key}：この案件は独占を求めていますが、{client} がこの声を {media} で {ends} まで使っています。",
+    "hidden": "あなたが見られない案件",
+    "cleared": "独占契約を持つ依頼主から、書面で了承をもらった"
+  },
+  "takedown": {
+    "title": "使用期間は {date} に終わりました",
+    "body": "Webサイト、動画チャンネル、固定の投稿、海外支社の資料などに、音声が残っているかもしれません。依頼主に削除を頼むか、更新の契約を結び、どちらになったかを記録してください。",
+    "removed": "依頼主が音声を削除した",
+    "renew": "更新する（条件を編集に戻す）",
+    "removedTitle": "削除を確認済み",
+    "removedBody": "{date} に、依頼主が音声を削除したと記録しました。",
+    "stateOpen": "未対応",
+    "stateRemoved": "削除済み",
+    "column": "期限後の対応"
+  },
+  "extra": {
+    "title": "依頼主が使い道を広げようとしています（追加 {extra}）",
+    "body": "コメントで、いまの条件に入っていない使い方を求めています。セリフ数は同じでも、声の使われ方は変わります。",
+    "bodyGranted": "コメントで、合意した条件の外の使い方を求めています。条件を編集に戻して交渉し、追加の料金を依頼主に伝えてください。",
+    "current": "いまの条件",
+    "expanded": "求められた使い方を足した場合",
+    "extra": "追加の料金",
+    "refused": "声優が断っているため、次は提案できません：{stages}",
+    "messageLabel": "依頼主に送る文面",
+    "messageOpening": "ご連絡ありがとうございます。いまの使用許諾には、次の使い方が含まれていません。",
+    "messagePrice": "追加する場合、料金は {extra} 増えます（合計 {total}）。",
+    "messageRefused": "次の使い方は、出演者が許可していないため、お受けできません：{stages}",
+    "messageClosing": "ご確認いただければ、更新した許諾の内容をお送りします。",
+    "apply": "求められた使い方を条件に足す"
+  },
+  "licence": {
+    "title": "依頼主に渡す使用許諾の確認書",
+    "intro": "記録した条件から作っています。メールや契約書に貼り付ければ、依頼主と台帳で同じ条件を持てます。",
+    "english": "英語",
+    "japanese": "日本語"
   }
 }

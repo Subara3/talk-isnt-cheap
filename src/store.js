@@ -6,6 +6,7 @@
  *   job:<issueId>        -> job record (see buildRecord)
  *   settings:ratecard    -> rate card object
  *   pref:<accountId>     -> { locale } chosen by that user
+ *   talent:<name key>    -> the talent's standing AI policy (see extras.js)
  *
  * KVS is read and written "as the app", so any function that returns job
  * data to a person must filter it with filterVisible() first.
@@ -22,6 +23,7 @@ import {
   quote,
   endDate,
 } from './frontend/main-ui-kit/lib/rights';
+import { POLICY_ANSWERS, talentKey } from './frontend/main-ui-kit/lib/extras';
 
 export const JOB_PREFIX = 'job:';
 export const RATE_CARD_KEY = 'settings:ratecard';
@@ -32,6 +34,8 @@ export async function getRateCard() {
   // Merge so that a card saved by an older version still has every field.
   return saved ? { ...DEFAULT_RATE_CARD, ...saved } : DEFAULT_RATE_CARD;
 }
+
+export const POLICY_PREFIX = 'talent:';
 
 export const getJob = (issueId) => kvs.get(`${JOB_PREFIX}${issueId}`);
 export const putJob = (record) => kvs.set(`${JOB_PREFIX}${record.issueId}`, record);
@@ -85,17 +89,62 @@ export async function filterVisible(jobs) {
 }
 
 /** Load every job record (the ledger is small: one record per job). */
-export async function allJobs() {
+export const allJobs = () => allWithPrefix(JOB_PREFIX);
+
+/** Load every record whose key starts with a prefix. */
+async function allWithPrefix(prefix) {
   const out = [];
   let cursor;
   do {
-    let q = kvs.query().where('key', WhereConditions.beginsWith(JOB_PREFIX)).limit(100);
+    let q = kvs.query().where('key', WhereConditions.beginsWith(prefix)).limit(100);
     if (cursor) q = q.cursor(cursor);
     const page = await q.getMany();
     for (const r of page.results) out.push(r.value);
     cursor = page.nextCursor;
   } while (cursor);
   return out;
+}
+
+/**
+ * Talents' standing AI policies. They hold no Jira data (a name, three
+ * answers and a note), so every user of the app may read them.
+ */
+export const allPolicies = () => allWithPrefix(POLICY_PREFIX);
+
+/**
+ * Storage key for a talent's policy. KVS keys allow only ASCII letters,
+ * digits and a few symbols, so names in other scripts (for example Japanese)
+ * are stored under a short hash of the name instead of the name itself.
+ */
+function policyStorageKey(name) {
+  const key = talentKey(name);
+  let h = 5381;
+  for (const ch of key) h = ((h * 33) ^ ch.codePointAt(0)) >>> 0;
+  const ascii = key.replace(/[^a-z0-9]/g, '').slice(0, 40);
+  return `${POLICY_PREFIX}${ascii}-${h.toString(16)}`;
+}
+
+/** Validate a policy coming from the browser and store it. */
+export async function savePolicy(raw, accountId) {
+  const name = String(raw?.name || '').trim().slice(0, 200);
+  const key = talentKey(name);
+  if (!key) throw new Error('Enter the talent name.');
+  const ai = {};
+  for (const s of AI_STAGES) ai[s] = POLICY_ANSWERS.includes(raw?.ai?.[s]) ? raw.ai[s] : 'ask';
+  const policy = {
+    name,
+    ai,
+    note: String(raw?.note || '').slice(0, 500),
+    updatedAt: new Date().toISOString(),
+    updatedBy: accountId || null,
+  };
+  await kvs.set(policyStorageKey(name), policy);
+  return policy;
+}
+
+/** Remove a talent's policy. */
+export async function deletePolicy(name) {
+  if (talentKey(name)) await kvs.delete(policyStorageKey(name));
 }
 
 /**
@@ -116,6 +165,7 @@ export function cleanRequest(raw = {}) {
     territory: TERRITORIES.includes(raw.territory) ? raw.territory : null,
     exclusive: typeof raw.exclusive === 'boolean' ? raw.exclusive : null,
     reconsent: raw.reconsent === true,
+    exclusiveCleared: raw.exclusiveCleared === true,
     ai,
   };
 }
@@ -154,6 +204,8 @@ export function buildRecord(issue, request, rateCard, { grant, previous, account
     grantedAt: grant ? now : previous?.grantedAt || null,
     // Kept so the expiry reminder is not repeated for the same end date.
     remindedFor: previous?.remindedFor || null,
+    // What happened after the licence ended (see takedownState in extras.js).
+    afterEnd: previous?.afterEnd || null,
     updatedAt: now,
     updatedBy: accountId || null,
   };

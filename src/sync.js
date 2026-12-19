@@ -6,6 +6,8 @@
  *   - The consent check needs the jobs linked to this one, so after a job
  *     changes, the jobs linked to it are synced too (a refusal recorded on an
  *     old job must reach the renewal that links to it).
+ *   - A new exclusive licence can block another client's job for the same
+ *     talent, so the talent's other jobs are synced too.
  *   - addNote() posts the app's own comments (record receipts and expiry
  *     reminders). They start with APP_MARK so the panel does not read them
  *     back as client requests.
@@ -15,9 +17,16 @@
  * can see the work item.
  */
 import api, { route } from '@forge/api';
-import { getJob } from './store';
+import { getJob, allJobs, allPolicies } from './store';
 import { consentConflicts, AI_STAGES } from './frontend/main-ui-kit/lib/rights';
 import { PROPERTY_KEY, APP_MARK, consentCheck, toProperty } from './frontend/main-ui-kit/lib/property';
+import {
+  policyFor,
+  policyConflicts,
+  exclusivityClashes,
+  exclusiveCheck,
+  talentKey,
+} from './frontend/main-ui-kit/lib/extras';
 
 /** Ids of the work items linked to this one (both directions). */
 export async function linkedIssueIds(issueId) {
@@ -30,36 +39,81 @@ export async function linkedIssueIds(issueId) {
     .map((i) => String(i.id));
 }
 
-/** Consent conflicts between a job and the recorded jobs linked to it. */
+/**
+ * Consent conflicts of a job:
+ *   - with recorded jobs linked to it (the talent refused a stage there), and
+ *   - with the talent's standing AI policy.
+ */
 export async function conflictsFor(record) {
   const ids = await linkedIssueIds(record.issueId);
   const linked = (await Promise.all(ids.map(getJob))).filter((j) => j && j.status === 'granted');
-  return consentConflicts({ ...record.request, talentId: record.talentId }, linked);
+  const policy = policyFor(record.request, await allPolicies());
+  return [
+    ...consentConflicts({ ...record.request, talentId: record.talentId }, linked),
+    ...policyConflicts(record.request, policy),
+  ];
 }
 
-/** Write the issue property for one job. Returns the consent check value. */
-export async function syncJob(record) {
-  const check = consentCheck(record.request, await conflictsFor(record));
+/**
+ * Exclusive licences of another client that this job would break.
+ * Runs as the app over every record, so a clash is found even when the
+ * person editing this job cannot see the other client's work item.
+ */
+export async function clashesFor(record, jobs) {
+  return exclusivityClashes(record.request, jobs || (await allJobs()), record.issueKey);
+}
+
+/** Every check of one job, as written to its issue property. */
+export async function checksFor(record, jobs) {
+  const [conflicts, clashes] = await Promise.all([conflictsFor(record), clashesFor(record, jobs)]);
+  return {
+    conflicts,
+    clashes,
+    check: consentCheck(record.request, conflicts),
+    exCheck: exclusiveCheck(record.request, clashes),
+  };
+}
+
+/** Write the issue property for one job. Returns its checks. */
+export async function syncJob(record, jobs) {
+  const checks = await checksFor(record, jobs);
   const res = await api
     .asApp()
     .requestJira(route`/rest/api/3/issue/${record.issueId}/properties/${PROPERTY_KEY}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(toProperty(record, check)),
+      body: JSON.stringify(toProperty(record, checks.check, checks.exCheck)),
     });
   if (!res.ok) console.warn(`Could not write the issue property on ${record.issueKey}: HTTP ${res.status}`);
-  return check;
+  return checks;
 }
 
-/** Sync a job and every recorded job linked to it. Returns this job's check. */
+/**
+ * Sync a job, the recorded jobs linked to it, and the other jobs of the same
+ * talent (a new exclusive licence can block another client's job). Returns
+ * this job's checks.
+ */
 export async function syncJobAndLinked(record) {
-  const check = await syncJob(record);
+  const jobs = await allJobs();
+  const checks = await syncJob(record, jobs);
+  const done = new Set([String(record.issueId)]);
   const ids = await linkedIssueIds(record.issueId);
-  for (const id of ids) {
+  const name = talentKey(record.request?.talent);
+  const sameTalent = name ? jobs.filter((j) => talentKey(j.request?.talent) === name).map((j) => String(j.issueId)) : [];
+  for (const id of [...ids, ...sameTalent]) {
+    if (done.has(id)) continue;
+    done.add(id);
     const other = await getJob(id);
-    if (other) await syncJob(other);
+    if (other) await syncJob(other, jobs);
   }
-  return check;
+  return checks;
+}
+
+/** Re-sync every job of one talent (after their policy changed). */
+export async function syncTalent(name) {
+  const key = talentKey(name);
+  const jobs = await allJobs();
+  for (const j of jobs) if (talentKey(j.request?.talent) === key) await syncJob(j, jobs);
 }
 
 /** Post a plain-text note from the app on a work item. */

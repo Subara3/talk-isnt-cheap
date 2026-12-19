@@ -31,9 +31,13 @@ import {
   allJobs,
   cleanRequest,
   buildRecord,
+  allPolicies,
+  savePolicy,
+  deletePolicy,
 } from './store';
-import { syncJobAndLinked, addNote, receiptLines, conflictsFor } from './sync';
-import { consentCheck, deliveryBlocker } from './frontend/main-ui-kit/lib/property';
+import { syncJobAndLinked, syncTalent, addNote, receiptLines, checksFor } from './sync';
+import { deliveryBlocker } from './frontend/main-ui-kit/lib/property';
+import { RATE_CARD_PRESETS } from './frontend/main-ui-kit/lib/extras';
 import { createSamples } from './samples';
 import { run as runExpiry } from './expiry';
 
@@ -44,17 +48,40 @@ const SUPPORTED_LOCALES = ['en-US', 'ja-JP'];
 // Issue panel
 // ---------------------------------------------------------------------------
 
-/** Data for the panel of the work item it is shown on. */
+/**
+ * Data for the panel of the work item it is shown on.
+ *   job       - the stored record, or null
+ *   rateCard  - prices in force
+ *   assignee  - read live from Jira, so the workload line follows reassignments
+ *   policies  - talents' standing AI policies
+ *   grants    - recorded jobs the user can see, used to find exclusive
+ *               licences held by other clients (the delivery check itself is
+ *               computed on the backend over every record)
+ *   checks    - this job's saved checks, as the workflow validator sees them
+ */
 resolver.define('getJob', async ({ context }) => {
   const issueId = context.extension.issue.id;
   const issue = await fetchIssueAsUser(issueId); // also the authorization check
-  const [job, rateCard] = await Promise.all([getJob(issueId), getRateCard()]);
-  // The assignee is read live, so the workload line follows reassignments
-  // and renamed accounts instead of what was stored at the last save.
+  const [job, rateCard, policies, jobs] = await Promise.all([getJob(issueId), getRateCard(), allPolicies(), allJobs()]);
   const a = issue.fields.assignee;
   const assignee = a ? { accountId: a.accountId, displayName: a.displayName } : null;
-  return { job: job || null, rateCard, assignee };
+  const grants = await filterVisible(jobs.filter((j) => j.status === 'granted'));
+  const checks = job ? await checksFor(job, jobs) : null;
+  return { job: job || null, rateCard, assignee, policies, grants, checks: checks && publicChecks(checks, grants) };
 });
+
+/**
+ * Checks for the browser. A clash with a job the user cannot see is kept
+ * (it still blocks delivery) but without that job's key or client.
+ */
+function publicChecks(checks, visibleGrants) {
+  const visible = new Set(visibleGrants.map((g) => g.issueKey));
+  return {
+    check: checks.check,
+    exCheck: checks.exCheck,
+    clashes: checks.clashes.map((c) => (visible.has(c.issueKey) ? c : { ...c, issueKey: null, client: null })),
+  };
+}
 
 /**
  * Short summary for the sidebar (jira:issueContext): the delivery check and
@@ -65,8 +92,13 @@ resolver.define('getSummary', async ({ context }) => {
   await fetchIssueAsUser(issueId); // authorization check
   const job = await getJob(issueId);
   if (!job) return { job: null, blocker: 'noTerms', conflicts: [] };
-  const conflicts = await conflictsFor(job);
-  return { job, conflicts, blocker: deliveryBlocker(job, consentCheck(job.request, conflicts)) };
+  const checks = await checksFor(job);
+  return {
+    job,
+    conflicts: checks.conflicts,
+    clashes: checks.clashes.length,
+    blocker: deliveryBlocker(job, checks.check, checks.exCheck),
+  };
 });
 
 /**
@@ -85,20 +117,55 @@ resolver.define('saveJob', async ({ payload, context }) => {
     accountId: context.accountId,
   });
   await putJob(record);
-  const consentCheck = await syncJobAndLinked(record);
+  const checks = await syncJobAndLinked(record);
   if (payload.grant) await addNote(record.issueId, receiptLines(record));
-  return { ...record, consentCheck };
+  return { ...record, consentCheck: checks.check, exclusiveCheck: checks.exCheck };
 });
 
-/** Reopen recorded terms for editing (e.g. a renegotiation). */
-resolver.define('reopenJob', async ({ context }) => {
+/**
+ * Reopen recorded terms for editing (e.g. a renegotiation or a renewal).
+ * A renewal also clears what was recorded after the old licence ended, so
+ * the reminders start again for the new end date.
+ */
+resolver.define('reopenJob', async ({ payload, context }) => {
   const issueId = context.extension.issue.id;
   await fetchIssueAsUser(issueId);
   const job = await getJob(issueId);
   if (!job) return null;
-  const record = { ...job, status: 'draft', updatedAt: new Date().toISOString(), updatedBy: context.accountId };
+  const renewal = payload?.renewal === true;
+  const record = {
+    ...job,
+    status: 'draft',
+    ...(renewal ? { afterEnd: { state: 'renewed', at: new Date().toISOString(), by: context.accountId }, remindedFor: null } : {}),
+    updatedAt: new Date().toISOString(),
+    updatedBy: context.accountId,
+  };
   await putJob(record);
   await syncJobAndLinked(record);
+  if (renewal) await addNote(issueId, ['The licence ended and is being renewed: the terms were reopened for a new agreement.']);
+  return record;
+});
+
+/**
+ * After a licence ended: confirm that the client took the recording down.
+ * This closes the job in the rights ledger and is recorded on the work item.
+ */
+resolver.define('confirmTakedown', async ({ context }) => {
+  const issueId = context.extension.issue.id;
+  await fetchIssueAsUser(issueId);
+  const job = await getJob(issueId);
+  if (!job || job.status !== 'granted') throw new Error('Only recorded terms can be closed.');
+  const record = {
+    ...job,
+    afterEnd: { state: 'removed', at: new Date().toISOString(), by: context.accountId },
+    updatedAt: new Date().toISOString(),
+    updatedBy: context.accountId,
+  };
+  await putJob(record);
+  await syncJobAndLinked(record);
+  await addNote(issueId, [
+    `The licence ended on ${job.endDate}. The client confirmed that the recording was taken down.`,
+  ]);
   return record;
 });
 
@@ -129,7 +196,7 @@ resolver.define('saveRateCard', async ({ payload }) => {
   const num = (v, fallback) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : fallback);
   const d = DEFAULT_RATE_CARD;
   const card = {
-    currency: ['USD', 'JPY', 'EUR', 'GBP'].includes(c.currency) ? c.currency : d.currency,
+    currency: Object.keys(RATE_CARD_PRESETS).includes(c.currency) ? c.currency : d.currency,
     sessionBase: num(c.sessionBase, d.sessionBase),
     perLine: num(c.perLine, d.perLine),
     mediaWeight: Object.fromEntries(MEDIA.map((m) => [m, num(c.mediaWeight?.[m], d.mediaWeight[m])])),
@@ -140,6 +207,25 @@ resolver.define('saveRateCard', async ({ payload }) => {
   };
   await kvs.set(RATE_CARD_KEY, card);
   return card;
+});
+
+/** Talents' standing AI policies, for the ledger page. */
+resolver.define('listPolicies', async () => allPolicies());
+
+/**
+ * Save a talent's standing AI policy, then re-check every job of that talent
+ * (a new refusal can block delivery of a job that allows that stage).
+ */
+resolver.define('savePolicy', async ({ payload, context }) => {
+  const policy = await savePolicy(payload.policy, context.accountId);
+  await syncTalent(policy.name);
+  return policy;
+});
+
+resolver.define('deletePolicy', async ({ payload }) => {
+  await deletePolicy(payload.name);
+  await syncTalent(payload.name);
+  return true;
 });
 
 /** Create the sample jobs in a project (administrators only). */

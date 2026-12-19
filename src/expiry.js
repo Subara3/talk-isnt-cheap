@@ -12,9 +12,17 @@
 import { allJobs, putJob } from './store';
 import { addNote } from './sync';
 import { daysUntil } from './frontend/main-ui-kit/lib/rights';
+import { takedownState } from './frontend/main-ui-kit/lib/extras';
 
 const REMIND_DAYS = 30;
 
+/**
+ * Two notes per end date at most:
+ *   - "ends soon", once, when the end date is within REMIND_DAYS;
+ *   - "has ended", once, after the end date, until someone confirms in the
+ *     panel that the recording was taken down or the licence was renewed.
+ * `remindedFor` remembers the last note: the end date, or "<end date>:ended".
+ */
 export async function run() {
   const today = new Date().toISOString().slice(0, 10);
   const jobs = await allJobs();
@@ -22,19 +30,30 @@ export async function run() {
 
   for (const job of jobs) {
     if (job.status !== 'granted' || !job.endDate) continue; // drafts and perpetual licences
-    if (job.remindedFor === job.endDate) continue; // already reminded for this end date
     const days = daysUntil(job.endDate, today);
     if (days === null || days > REMIND_DAYS) continue;
 
     const who = job.request?.talent || 'the talent';
     const client = job.request?.client || 'the client';
-    await addNote(job.issueId, [
-      days < 0
-        ? `The usage licence for ${who}'s recording (${client}) ended on ${job.endDate}.`
-        : `The usage licence for ${who}'s recording (${client}) ends on ${job.endDate}, in ${days} days.`,
-      'Agree a renewal with the client, or confirm that the recording has been taken down.',
-    ]);
-    await putJob({ ...job, remindedFor: job.endDate });
+    const ended = days < 0;
+    const mark = ended ? `${job.endDate}:ended` : job.endDate;
+    if (job.remindedFor === mark) continue; // this note was already posted
+    if (!ended && job.remindedFor === `${job.endDate}:ended`) continue;
+    if (ended && takedownState(job, today) !== 'open') continue; // already handled
+
+    await addNote(
+      job.issueId,
+      ended
+        ? [
+            `The usage licence for ${who}'s recording (${client}) ended on ${job.endDate}.`,
+            'Ask the client to take the recording down, or agree a renewal. Then record what happened in the Talk Isn\'t Cheap panel: until then this job stays open in the rights ledger.',
+          ]
+        : [
+            `The usage licence for ${who}'s recording (${client}) ends on ${job.endDate}, in ${days} days.`,
+            'Agree a renewal with the client, or confirm that the recording will be taken down.',
+          ]
+    );
+    await putJob({ ...job, remindedFor: mark });
     reminded += 1;
   }
 

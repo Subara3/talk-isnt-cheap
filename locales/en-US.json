@@ -126,7 +126,9 @@
     "world": "Worldwide use",
     "perpetual": "Perpetual use",
     "aiTraining": "AI training",
-    "aiGeneration": "AI voice generation"
+    "aiGeneration": "AI voice generation",
+    "web": "Website / social media",
+    "aiLanguage": "AI version in another language"
   },
   "warning": {
     "title": "Check these terms",
@@ -159,7 +161,9 @@
     "drafts": "Jobs with open questions: {count}",
     "unassigned": "Unassigned",
     "tabJql": "Search in Jira",
-    "tabSamples": "Sample jobs"
+    "tabSamples": "Sample jobs",
+    "tabPolicies": "Talent AI policies",
+    "statEndedOpen": "Ended, not closed"
   },
   "card": {
     "intro": "Example rates are filled in. Replace them with your agency's own rates. Only Jira administrators can save changes.",
@@ -170,7 +174,8 @@
     "termFactor": "Term multiplier",
     "territoryFactor": "Territory multiplier",
     "exclusivityFactor": "Exclusivity multiplier",
-    "aiWeight": "AI licence weight per stage (× session fee)"
+    "aiWeight": "AI licence weight per stage (× session fee)",
+    "preset": "Use the example fees for {currency}"
   },
   "aiShort": {
     "training": "Training",
@@ -183,7 +188,8 @@
     "blockedTitle": "Not ready to deliver",
     "noTerms": "No usage terms are saved for this job yet.",
     "notRecorded": "The usage terms are still a draft. Record the agreed terms before delivery.",
-    "consent": "The talent refused AI use on a linked job. Confirm new written consent before delivery."
+    "consent": "The talent refused this AI use (on a linked job or in their standing policy). Confirm new written consent before delivery.",
+    "exclusive": "Another client holds an exclusive licence for this voice in the same media. Record their written clearance before delivery."
   },
   "jql": {
     "intro": "Every job carries its terms as a searchable Jira field. These searches open the normal Jira search, so you can save them as filters, add them to dashboards or export them.",
@@ -192,22 +198,83 @@
     "ending": "Licences ending in the next 60 days",
     "perpetual": "Perpetual buyouts",
     "drafts": "Jobs with terms still in draft",
-    "fields": "Fields: voiceStatus, voiceTalent, voiceClient, voiceMedia, voiceTerritory, voiceTerm, voiceExclusive, voiceAiTraining, voiceAiGeneration, voiceAiUse, voiceAiAllowed, voiceConsentCheck, voiceTotal, voiceStarts, voiceEnds."
+    "fields": "Fields: voiceStatus, voiceTalent, voiceClient, voiceMedia, voiceTerritory, voiceTerm, voiceExclusive, voiceAiTraining, voiceAiGeneration, voiceAiUse, voiceAiAllowed, voiceConsentCheck, voiceExclusiveCheck, voiceAfterEnd, voiceTotal, voiceStarts, voiceEnds.",
+    "exclusive": "Jobs that would break another client's exclusivity",
+    "ended": "Ended licences nobody has closed"
   },
   "samples": {
-    "intro": "Add eight example voice jobs to a project, with links, client comments and recorded terms, to see every feature. They are ordinary work items and can be deleted like any other.",
+    "intro": "Add ten example voice jobs to a project, with links, client comments, recorded terms and three talents' AI policies, to see every feature. They are ordinary work items and can be deleted like any other. Running it again only adds what is missing.",
     "project": "Project",
     "create": "Add sample jobs",
     "creating": "Adding sample jobs…",
-    "done": "Added: {keys}"
+    "done": "Added: {keys}",
+    "none": "Every sample job is already in this project. The talent AI policies were saved."
   },
   "summary": {
     "conflicts": "Refused AI use on linked job: {keys}",
-    "openPanel": "Edit the terms in the Talk Isn't Cheap panel (Apps button above the description)."
+    "openPanel": "Edit the terms in the Talk Isn't Cheap panel (Apps button above the description).",
+    "policy": "the talent's standing policy"
   },
   "reminder": {
     "intro": "Every day the app posts a note on each job whose licence ends within 30 days or has ended, once per end date.",
     "run": "Post reminders now",
     "done": "Reminders posted: {count}"
+  },
+  "policy": {
+    "panelTitle": "{name}'s standing AI policy",
+    "ask": "Ask each time",
+    "deny": "Always refuses",
+    "allow": "Allows (licensed)",
+    "apply": "Fill the unanswered AI questions from this policy",
+    "conflictTitle": "This job allows what the talent always refuses",
+    "conflictBody": "{name}'s standing policy refuses: {stage}. Get new written consent before allowing any of these here.",
+    "intro": "Each talent's own answer for each AI stage. New jobs for the talent can be filled from it, and a job that allows what the talent refuses cannot be delivered until new written consent is confirmed.",
+    "note": "Note",
+    "edit": "Edit",
+    "delete": "Delete",
+    "empty": "No policies yet.",
+    "formTitle": "Add or update a policy",
+    "save": "Save policy",
+    "saved": "Saved the policy for {name}."
+  },
+  "exclusive": {
+    "title": "This would break another client's exclusive licence",
+    "clearedTitle": "Clearance from the exclusive client is recorded",
+    "theirs": "{key}: {client} holds exclusivity for this voice in {media} until {ends}.",
+    "mine": "{key}: this job asks for exclusivity, but {client} already licenses this voice in {media} until {ends}.",
+    "hidden": "a job you cannot see",
+    "cleared": "Written clearance was obtained from the client holding exclusivity"
+  },
+  "takedown": {
+    "title": "The licence ended on {date}",
+    "body": "The recording may still be online: on a website, a video channel, a pinned post or in an overseas branch's material. Ask the client to take it down, or agree a renewal, and record which one happened.",
+    "removed": "The client took the recording down",
+    "renew": "Renew (reopen the terms)",
+    "removedTitle": "Take-down confirmed",
+    "removedBody": "Recorded on {date} that the client took the recording down.",
+    "stateOpen": "Not closed",
+    "stateRemoved": "Taken down",
+    "column": "After the end date"
+  },
+  "extra": {
+    "title": "The client is asking for more use: {extra} more",
+    "body": "The comments ask for uses these terms do not cover. The number of lines is the same; what the voice is used for is not.",
+    "bodyGranted": "The comments ask for uses outside the agreed terms. Reopen the terms to renegotiate, and send the client the extra fee.",
+    "current": "Current terms",
+    "expanded": "With the requested use",
+    "extra": "Extra fee",
+    "refused": "Not offered, because the talent refused it: {stages}.",
+    "messageLabel": "Message to send to the client",
+    "messageOpening": "Thank you for letting us know. The current licence does not include the following use:",
+    "messagePrice": "Adding it changes the fee by {extra} (new total: {total}).",
+    "messageRefused": "We cannot offer the following, because the talent does not allow it: {stages}.",
+    "messageClosing": "Please confirm, and we will send the updated licence.",
+    "apply": "Add the requested use to the terms"
+  },
+  "licence": {
+    "title": "Licence confirmation for the client",
+    "intro": "Built from the recorded terms. Copy it into your email or contract so the client has the same terms as the ledger.",
+    "english": "English",
+    "japanese": "Japanese"
   }
 }

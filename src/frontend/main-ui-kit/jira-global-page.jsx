@@ -9,6 +9,7 @@
  *   - Expiring soon (next 60 days, or already expired)
  *   - AI consent, stage by stage
  *   - Search in Jira (saved JQL over the indexed issue property)
+ *   - Talent AI policies (each talent's standing answer for each AI stage)
  *   - Rate card (example rates the agency replaces with its own)
  *   - Sample jobs (administrators: fill a project with example jobs)
  */
@@ -42,6 +43,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke, requestJira } from '@forge/bridge';
 import { AI_STAGES, MEDIA, TERMS, TERRITORIES, daysUntil } from './lib/rights';
+import { CURRENCIES, POLICY_ANSWERS, RATE_CARD_PRESETS, takedownState } from './lib/extras';
 import { LocaleRoot, fmt, formatMoney, valueOf } from './lib/ui';
 
 const statStyle = xcss({
@@ -105,7 +107,9 @@ function RateCard({ initial, onSaved, t }) {
     }
   };
 
-  const currencies = ['USD', 'JPY', 'EUR', 'GBP'].map((c) => ({ label: c, value: c }));
+  const currencies = CURRENCIES.map((c) => ({ label: c, value: c }));
+  // The multipliers do not depend on the currency; only the two base fees do.
+  const usePreset = () => setCard((c) => ({ ...c, ...RATE_CARD_PRESETS[c.currency] }));
 
   return (
     <Stack space="space.200">
@@ -125,6 +129,9 @@ function RateCard({ initial, onSaved, t }) {
         {field(t('card.perLine'), ['perLine'], card.perLine)}
         {field(t('card.exclusivityFactor'), ['exclusivityFactor'], card.exclusivityFactor)}
       </Inline>
+      <Box>
+        <Button onClick={usePreset}>{fmt(t('card.preset'), { currency: card.currency })}</Button>
+      </Box>
       <Heading size="xsmall">{t('card.mediaWeight')}</Heading>
       <Inline space="space.200" shouldWrap>
         {MEDIA.map((m) => field(t(`media.${m}`), ['mediaWeight', m], card.mediaWeight[m]))}
@@ -168,6 +175,8 @@ function JqlSearches({ t, siteUrl }) {
     ['ending', `voiceStatus = granted AND voiceEnds <= "${dayFromToday(60)}" ORDER BY voiceEnds ASC`],
     ['perpetual', 'voiceStatus = granted AND voiceTerm = perpetual'],
     ['drafts', 'voiceStatus = draft ORDER BY updated DESC'],
+    ['exclusive', 'voiceExclusiveCheck = clash'],
+    ['ended', 'voiceStatus = granted AND voiceEnds < startOfDay() AND voiceAfterEnd = none ORDER BY voiceEnds ASC'],
   ];
   return (
     <Stack space="space.200">
@@ -181,6 +190,118 @@ function JqlSearches({ t, siteUrl }) {
         </Stack>
       ))}
       <Text>{t('jql.fields')}</Text>
+    </Stack>
+  );
+}
+
+/**
+ * Talents' standing AI policies. A policy is the talent's own answer for each
+ * AI stage; the panel applies it to every new job and flags jobs that allow
+ * what the talent refuses (the workflow validator then blocks delivery).
+ */
+function Policies({ t }) {
+  const [list, setList] = useState(null);
+  const [form, setForm] = useState({ name: '', ai: { training: 'ask', generation: 'ask', use: 'ask' }, note: '' });
+  const [formKey, setFormKey] = useState(0); // redraws the uncontrolled text fields
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = () => invoke('listPolicies').then(setList).catch((e) => setMsg({ appearance: 'error', text: e.message }));
+  useEffect(() => {
+    load();
+  }, []);
+
+  const options = POLICY_ANSWERS.map((v) => ({ label: t(`policy.${v}`), value: v }));
+  const edit = (p) => {
+    setForm({ name: p.name, ai: { ...p.ai }, note: p.note || '' });
+    setFormKey((k) => k + 1);
+  };
+  const save = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await invoke('savePolicy', { policy: form });
+      setMsg({ appearance: 'success', text: fmt(t('policy.saved'), { name: form.name }) });
+      setForm({ name: '', ai: { training: 'ask', generation: 'ask', use: 'ask' }, note: '' });
+      setFormKey((k) => k + 1);
+      await load();
+    } catch (e) {
+      setMsg({ appearance: 'error', text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async (name) => {
+    setBusy(true);
+    try {
+      await invoke('deletePolicy', { name });
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!list) return <Spinner />;
+  return (
+    <Stack space="space.200">
+      <Text>{t('policy.intro')}</Text>
+      {msg && <SectionMessage appearance={msg.appearance}><Text>{msg.text}</Text></SectionMessage>}
+      <DynamicTable
+        head={{
+          cells: [
+            { key: 'name', content: t('ledger.talent') },
+            ...AI_STAGES.map((s) => ({ key: s, content: t(`aiShort.${s}`) })),
+            { key: 'note', content: t('policy.note') },
+            { key: 'actions', content: '' },
+          ],
+        }}
+        rows={list
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map((p) => ({
+            key: p.name,
+            cells: [
+              { key: 'name', content: p.name },
+              ...AI_STAGES.map((s) => ({
+                key: s,
+                content: <Lozenge appearance={p.ai[s] === 'deny' ? 'removed' : p.ai[s] === 'allow' ? 'moved' : 'default'}>{t(`policy.${p.ai[s]}`)}</Lozenge>,
+              })),
+              { key: 'note', content: p.note || '' },
+              {
+                key: 'actions',
+                content: (
+                  <Inline space="space.050">
+                    <Button onClick={() => edit(p)} isDisabled={busy}>{t('policy.edit')}</Button>
+                    <Button appearance="subtle" onClick={() => remove(p.name)} isDisabled={busy}>{t('policy.delete')}</Button>
+                  </Inline>
+                ),
+              },
+            ],
+          }))}
+        emptyView={<Text>{t('policy.empty')}</Text>}
+      />
+      <Heading size="xsmall">{t('policy.formTitle')}</Heading>
+      <Stack space="space.100" key={formKey}>
+        <Label labelFor="policy-name">{t('ledger.talent')}</Label>
+        <Textfield id="policy-name" defaultValue={form.name} onChange={(e) => { const v = valueOf(e); setForm((f) => ({ ...f, name: v })); }} />
+        <Inline space="space.200" shouldWrap>
+          {AI_STAGES.map((s) => (
+            <Stack key={s} space="space.050">
+              <Label labelFor={`policy-${s}`}>{t(`ai.${s}`)}</Label>
+              <Select
+                id={`policy-${s}`}
+                options={options}
+                value={options.find((o) => o.value === form.ai[s])}
+                onChange={(o) => setForm((f) => ({ ...f, ai: { ...f.ai, [s]: o.value } }))}
+              />
+            </Stack>
+          ))}
+        </Inline>
+        <Label labelFor="policy-note">{t('policy.note')}</Label>
+        <Textfield id="policy-note" defaultValue={form.note} onChange={(e) => { const v = valueOf(e); setForm((f) => ({ ...f, note: v })); }} />
+        <Box>
+          <Button appearance="primary" onClick={save} isDisabled={busy || !form.name.trim()}>{t('policy.save')}</Button>
+        </Box>
+      </Stack>
     </Stack>
   );
 }
@@ -229,7 +350,10 @@ function SampleJobs({ t, onCreated }) {
     setMsg(null);
     try {
       const keys = await invoke('createSamples', { projectKey: project.value });
-      setMsg({ appearance: 'success', text: fmt(t('samples.done'), { keys: keys.join(', ') }) });
+      setMsg({
+        appearance: 'success',
+        text: keys.length ? fmt(t('samples.done'), { keys: keys.join(', ') }) : t('samples.none'),
+      });
       onCreated();
     } catch (e) {
       setMsg({ appearance: 'error', text: e.message });
@@ -271,13 +395,14 @@ function Ledger({ languageButton }) {
     const granted = data.jobs
       .filter((j) => j.status === 'granted')
       .sort((a, b) => (a.issueKey < b.issueKey ? -1 : 1));
-    const withDays = granted.map((j) => ({ ...j, days: daysUntil(j.endDate, now) }));
+    const withDays = granted.map((j) => ({ ...j, days: daysUntil(j.endDate, now), after: takedownState(j, now) }));
     return {
       granted: withDays,
       drafts: data.jobs.filter((j) => j.status !== 'granted').length,
       expiring: withDays.filter((j) => j.days !== null && j.days <= 60).sort((a, b) => a.days - b.days),
       perpetual: granted.filter((j) => j.request.termMonths === 0).length,
       aiAllowed: granted.filter((j) => AI_STAGES.some((s) => j.request.ai[s] === 'allow')).length,
+      endedOpen: withDays.filter((j) => j.after === 'open').length,
     };
   }, [data]);
 
@@ -344,6 +469,17 @@ function Ledger({ languageButton }) {
         key: 'days',
         content: j.days < 0 ? <Lozenge appearance="removed">{t('ledger.expired')}</Lozenge> : <Lozenge appearance="moved">{String(j.days)}</Lozenge>,
       },
+      {
+        key: 'after',
+        content:
+          j.after === 'open' ? (
+            <Lozenge appearance="removed">{t('takedown.stateOpen')}</Lozenge>
+          ) : j.after === 'removed' ? (
+            <Lozenge appearance="success">{t('takedown.stateRemoved')}</Lozenge>
+          ) : (
+            ''
+          ),
+      },
     ],
   }));
 
@@ -371,6 +507,7 @@ function Ledger({ languageButton }) {
         <Stat label={t('ledger.statExpiring')} value={derived.expiring.length} />
         <Stat label={t('ledger.statPerpetual')} value={derived.perpetual} />
         <Stat label={t('ledger.statAi')} value={derived.aiAllowed} />
+        <Stat label={t('ledger.statEndedOpen')} value={derived.endedOpen} />
       </Inline>
       {derived.drafts > 0 && <Text>{fmt(t('ledger.drafts'), { count: derived.drafts })}</Text>}
 
@@ -380,6 +517,7 @@ function Ledger({ languageButton }) {
           <Tab>{t('ledger.tabExpiring')}</Tab>
           <Tab>{t('ledger.tabAi')}</Tab>
           <Tab>{t('ledger.tabJql')}</Tab>
+          <Tab>{t('ledger.tabPolicies')}</Tab>
           <Tab>{t('ledger.tabCard')}</Tab>
           {data.isAdmin && <Tab>{t('ledger.tabSamples')}</Tab>}
         </TabList>
@@ -401,6 +539,7 @@ function Ledger({ languageButton }) {
                   { key: 'client', content: t('ledger.client') },
                   { key: 'ends', content: t('ledger.ends') },
                   { key: 'days', content: t('ledger.daysLeft') },
+                  { key: 'after', content: t('takedown.column') },
                 ],
               }}
               rows={expiringRows}
@@ -429,6 +568,11 @@ function Ledger({ languageButton }) {
         <TabPanel>
           <Box xcss={xcss({ paddingTop: 'space.200', width: '100%' })}>
             <JqlSearches t={t} siteUrl={context?.siteUrl} />
+          </Box>
+        </TabPanel>
+        <TabPanel>
+          <Box xcss={xcss({ paddingTop: 'space.200', width: '100%' })}>
+            <Policies t={t} />
           </Box>
         </TabPanel>
         <TabPanel>

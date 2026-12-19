@@ -35,12 +35,14 @@ export function consentCheck(request, conflicts) {
 
 /**
  * Whether the job may be delivered (the same rule as the workflow validator).
+ * `exCheck` is the exclusivity check from extras.js.
  * Returns null when it may, or a reason key when it may not.
  */
-export function deliveryBlocker(record, check) {
+export function deliveryBlocker(record, check, exCheck = 'ok') {
   if (!record) return 'noTerms';
   if (record.status !== 'granted') return 'notRecorded';
   if (check === 'conflict') return 'consent';
+  if (exCheck === 'clash') return 'exclusive';
   return null;
 }
 
@@ -48,7 +50,7 @@ export function deliveryBlocker(record, check) {
  * Build the flat property value from a stored job record.
  * Only strings, numbers and dates, so every field can be indexed for JQL.
  */
-export function toProperty(record, check) {
+export function toProperty(record, check, exCheck = 'ok') {
   const r = record.request || {};
   const ai = r.ai || {};
   const value = {
@@ -66,6 +68,12 @@ export function toProperty(record, check) {
     total: record.quote ? Number(record.quote.total) || 0 : 0,
     currency: record.quote?.currency || '',
     consentCheck: check || 'ok',
+    // 'ok' | 'clash' | 'cleared': another client holds exclusivity (see extras.js)
+    exclusiveCheck: exCheck || 'ok',
+    // 'none' until someone records what happened after the licence ended:
+    // 'removed' (taken down) or 'renewed'. A past end date with 'none' is an
+    // ended licence nobody has closed (see the JQL search on the ledger page).
+    afterEnd: record.afterEnd?.state || 'none',
   };
   // Dates must be YYYY-MM-DD to be indexed; leave them out when unknown
   // (perpetual licences have no end date).

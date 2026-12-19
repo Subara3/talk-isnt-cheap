@@ -28,22 +28,25 @@ modules:
       label:
         i18n: app.summaryLabel
   # Blocks a workflow transition (e.g. to "Delivered") until the usage terms
-  # are recorded and any AI consent refused on a linked job is re-confirmed.
+  # are recorded, any refused AI consent is re-confirmed, and no other
+  # client's exclusive licence is broken.
   # Reads the issue property written by the app (see src/sync.js).
   jira:workflowValidator:
     - key: terms-recorded-validator
       name: "Talk Isn't Cheap: usage terms recorded"
       description: >-
-        Allows the transition only when the voice usage terms are recorded, and
-        new written consent is confirmed wherever the talent refused AI use on a
-        linked job.
+        Allows the transition only when the voice usage terms are recorded, new
+        written consent is confirmed wherever the talent refused that AI use,
+        and no other client's exclusive licence is broken.
       expression: >-
         issue.properties['talkIsntCheap'] == null
         ? "Record the voice usage terms in the Talk Isn't Cheap panel before this step."
         : issue.properties['talkIsntCheap'].status != 'granted'
         ? "The voice usage terms are still a draft. Record the agreed terms before this step."
         : issue.properties['talkIsntCheap'].consentCheck == 'conflict'
-        ? "The talent refused AI use on a linked job. Confirm new written consent in the Talk Isn't Cheap panel before this step."
+        ? "The talent refused this AI use (on a linked job or in their standing policy). Confirm new written consent in the Talk Isn't Cheap panel before this step."
+        : issue.properties['talkIsntCheap'].exclusiveCheck == 'clash'
+        ? "Another client holds an exclusive licence for this voice in the same media. Record their written clearance in the Talk Isn't Cheap panel before this step."
         : true
       errorMessage: "Record the voice usage terms in the Talk Isn't Cheap panel before this step."
   # Makes the issue property searchable in JQL, e.g.
@@ -91,6 +94,12 @@ modules:
         - path: consentCheck
           type: string
           searchAlias: voiceConsentCheck
+        - path: exclusiveCheck
+          type: string
+          searchAlias: voiceExclusiveCheck
+        - path: afterEnd
+          type: string
+          searchAlias: voiceAfterEnd
         - path: total
           type: number
           searchAlias: voiceTotal

@@ -8,6 +8,12 @@
  *   3. pulls context from Teamwork Graph: linked jobs whose AI consent must be
  *      respected, client comments that ask for unlicensed uses, the agency's
  *      own past prices for similar jobs, and how many open jobs the assignee already has.
+ * It also:
+ *   - prices any extra use the client asks for after the terms were agreed,
+ *   - applies the talent's standing AI policy,
+ *   - finds exclusive licences of other clients this job would break,
+ *   - after the licence ends, asks to confirm the take-down or a renewal,
+ *   - writes a licence confirmation to send to the client.
  * When everything is answered the terms can be recorded in the rights ledger.
  * A delivery check at the top shows whether the job may be delivered; the
  * same rule runs as a Jira workflow validator when an admin adds it.
@@ -63,7 +69,16 @@ import {
   talentWorkItems,
   numericIssueId,
 } from './lib/twg';
-import { consentCheck, deliveryBlocker } from './lib/property';
+import { deliveryBlocker } from './lib/property';
+import {
+  extraUse,
+  policyFor,
+  policyConflicts,
+  applyPolicy,
+  takedownState,
+  exclusivityClashes,
+  licenceText,
+} from './lib/extras';
 import { LocaleRoot, fmt, formatMoney, missingKey, valueOf } from './lib/ui';
 
 const sectionStyle = xcss({ paddingBlock: 'space.100' });
@@ -139,18 +154,27 @@ function Panel({ languageButton }) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null); // { appearance, text }
   const [assignee, setAssignee] = useState(null); // live from Jira
+  const [policies, setPolicies] = useState([]); // talents' standing AI policies
+  const [grants, setGrants] = useState([]); // recorded jobs the user can see
+  const [checks, setChecks] = useState(null); // saved checks, as the validator sees them
 
-  // Load the stored job (if any) and the rate card.
-  useEffect(() => {
+  // Load the stored job (if any), the rate card, policies and recorded jobs.
+  const load = () =>
     invoke('getJob')
-      .then(({ job: stored, rateCard: card, assignee: current }) => {
-        setJob(stored);
-        setAssignee(current || null);
-        setRateCard(card);
-        if (stored?.request) setRequest({ ...emptyRequest(), ...stored.request });
+      .then((d) => {
+        setJob(d.job);
+        setAssignee(d.assignee || null);
+        setRateCard(d.rateCard);
+        setPolicies(d.policies || []);
+        setGrants(d.grants || []);
+        setChecks(d.checks || null);
+        if (d.job?.request) setRequest({ ...emptyRequest(), ...d.job.request });
       })
       .catch((e) => setMessage({ appearance: 'error', text: e.message }))
       .finally(() => setLoading(false));
+
+  useEffect(() => {
+    load();
   }, []);
 
   const graph = useGraphContext(context, assignee?.accountId || job?.talentId || null);
@@ -160,23 +184,43 @@ function Panel({ languageButton }) {
   const q = useMemo(() => (rateCard ? quote(request, rateCard) : null), [request, rateCard]);
   const warnings = useMemo(() => termWarnings(request), [request]);
   const signals = useMemo(() => uncoveredSignals(request, graph.comments), [request, graph.comments]);
+  const issueKey = context?.extension?.issue?.key;
+  const policy = useMemo(() => policyFor(request, policies), [request, policies]);
+  // Refusals on linked jobs and in the talent's standing policy.
   const conflicts = useMemo(
-    () => consentConflicts({ ...request, talentId: job?.talentId }, graph.linkedGrants),
-    [request, job, graph.linkedGrants]
+    () => [
+      ...consentConflicts({ ...request, talentId: job?.talentId }, graph.linkedGrants),
+      ...policyConflicts(request, policy),
+    ],
+    [request, job, graph.linkedGrants, policy]
   );
+  const clashes = useMemo(() => exclusivityClashes(request, grants, issueKey), [request, grants, issueKey]);
   const history = useMemo(
-    () => similarJobs(request, graph.pastGrants, context?.extension?.issue?.key),
-    [request, graph.pastGrants, context]
+    () => similarJobs(request, graph.pastGrants, issueKey, rateCard?.currency),
+    [request, graph.pastGrants, issueKey, rateCard]
+  );
+  // AI stages this talent refused somewhere: they cannot be sold as extra use.
+  const refusedStages = useMemo(() => {
+    const out = new Set(AI_STAGES.filter((s) => policy?.ai?.[s] === 'deny'));
+    for (const g of graph.linkedGrants || []) {
+      if ((g.request?.talent || '').trim().toLowerCase() !== (request.talent || '').trim().toLowerCase()) continue;
+      for (const s of AI_STAGES) if (g.request?.ai?.[s] === 'deny') out.add(s);
+    }
+    return [...out];
+  }, [policy, graph.linkedGrants, request.talent]);
+  const extra = useMemo(
+    () => (rateCard ? extraUse(request, signals, rateCard, refusedStages) : null),
+    [request, signals, rateCard, refusedStages]
   );
 
   if (!ready || loading || !context) return <Spinner />;
 
   const granted = job?.status === 'granted';
-  // Uses the saved terms (not the unsaved form), like the validator does.
-  const savedCheck = job
-    ? consentCheck(job.request, consentConflicts({ ...job.request, talentId: job.talentId }, graph.linkedGrants))
-    : 'ok';
-  const blocker = deliveryBlocker(job, savedCheck);
+  // The saved checks come from the backend, which sees every record: the
+  // same values the workflow validator reads.
+  const blocker = deliveryBlocker(job, checks?.check || 'ok', checks?.exCheck || 'ok');
+  const today = new Date().toISOString().slice(0, 10);
+  const afterEnd = takedownState(job, today);
   const money = (n) => formatMoney(n, q?.currency || 'USD', locale);
   const set = (field) => (e) => setRequest((r) => ({ ...r, [field]: valueOf(e) }));
   const setAi = (stage) => (e) => setRequest((r) => ({ ...r, ai: { ...r.ai, [stage]: valueOf(e) } }));
@@ -187,6 +231,7 @@ function Panel({ languageButton }) {
     try {
       const saved = await invoke('saveJob', { request, grant });
       setJob(saved);
+      setChecks((c) => ({ ...(c || {}), check: saved.consentCheck, exCheck: saved.exclusiveCheck }));
       setMessage({ appearance: 'success', text: t(grant ? 'action.granted' : 'action.saved') });
     } catch (e) {
       setMessage({ appearance: 'error', text: e.message });
@@ -195,14 +240,44 @@ function Panel({ languageButton }) {
     }
   };
 
-  const reopen = async () => {
+  const reopen = async (renewal = false) => {
     setSaving(true);
     try {
-      setJob(await invoke('reopenJob'));
+      await invoke('reopenJob', { renewal });
+      await load();
     } finally {
       setSaving(false);
     }
   };
+
+  const confirmTakedown = async () => {
+    setSaving(true);
+    try {
+      await invoke('confirmTakedown');
+      await load();
+    } catch (e) {
+      setMessage({ appearance: 'error', text: e.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Put the extra use the client asked for into the (draft) terms.
+  const addExtraToTerms = () => setRequest((r) => ({ ...r, ...extra.expanded, talent: r.talent, client: r.client }));
+  const extraMessage =
+    extra &&
+    [
+      fmt(t('extra.messageOpening'), { client: request.client || '' }).trim(),
+      '',
+      ...extra.changes.map((c) => `- ${t(`signal.${c}`)}`),
+      '',
+      fmt(t('extra.messagePrice'), { extra: formatMoney(extra.extra, extra.currency, locale), total: formatMoney(extra.expandedTotal, extra.currency, locale) }),
+      ...(extra.refused.length
+        ? ['', fmt(t('extra.messageRefused'), { stages: extra.refused.map((s) => t(`aiShort.${s}`)).join(', ') })]
+        : []),
+      '',
+      t('extra.messageClosing'),
+    ].join('\n');
 
   // Option lists, translated.
   const mediaOptions = MEDIA.map((m) => ({ label: t(`media.${m}`), value: m }));
@@ -241,7 +316,10 @@ function Panel({ languageButton }) {
       {message && <SectionMessage appearance={message.appearance}>{<Text>{message.text}</Text>}</SectionMessage>}
 
       {/* Delivery check: the same rule as the workflow validator. */}
+      {/* Not shown once the licence has ended: the take-down section below says what to do. */}
       {!graph.loading &&
+        afterEnd !== 'open' &&
+        afterEnd !== 'removed' &&
         (blocker ? (
           <SectionMessage appearance="warning" title={t('delivery.blockedTitle')}>
             <Text>{t(`delivery.${blocker}`)}</Text>
@@ -251,6 +329,26 @@ function Panel({ languageButton }) {
             <Text>{t('delivery.ready')}</Text>
           </SectionMessage>
         ))}
+
+      {/* C. After the licence ended */}
+      {afterEnd === 'open' && (
+        <SectionMessage appearance="error" title={fmt(t('takedown.title'), { date: job.endDate })}>
+          <Text>{t('takedown.body')}</Text>
+          <ButtonGroup>
+            <Button appearance="primary" onClick={confirmTakedown} isDisabled={saving}>
+              {t('takedown.removed')}
+            </Button>
+            <Button onClick={() => reopen(true)} isDisabled={saving}>
+              {t('takedown.renew')}
+            </Button>
+          </ButtonGroup>
+        </SectionMessage>
+      )}
+      {afterEnd === 'removed' && (
+        <SectionMessage appearance="success" title={t('takedown.removedTitle')}>
+          <Text>{fmt(t('takedown.removedBody'), { date: (job.afterEnd?.at || '').slice(0, 10) })}</Text>
+        </SectionMessage>
+      )}
 
       {/* 1. Usage terms */}
       <Box xcss={sectionStyle}>
@@ -322,6 +420,51 @@ function Panel({ languageButton }) {
             </Stack>
           ))}
 
+          {/* B. The talent's standing AI policy */}
+          {policy && (
+            <SectionMessage appearance="information" title={fmt(t('policy.panelTitle'), { name: policy.name })}>
+              <Inline space="space.050">
+                {AI_STAGES.map((s) => (
+                  <Lozenge key={s} appearance={policy.ai[s] === 'deny' ? 'removed' : policy.ai[s] === 'allow' ? 'moved' : 'default'}>
+                    {`${t(`aiShort.${s}`)}: ${t(`policy.${policy.ai[s]}`)}`}
+                  </Lozenge>
+                ))}
+              </Inline>
+              {policy.note && <Text>{policy.note}</Text>}
+              {!granted && AI_STAGES.some((s) => request.ai[s] === 'unset' && policy.ai[s] !== 'ask') && (
+                <Button onClick={() => setRequest((r) => applyPolicy(r, policy))}>{t('policy.apply')}</Button>
+              )}
+            </SectionMessage>
+          )}
+
+          {/* D. Exclusive licences held by another client */}
+          {clashes.length > 0 && (
+            <SectionMessage
+              appearance={request.exclusiveCleared ? 'success' : 'error'}
+              title={t(request.exclusiveCleared ? 'exclusive.clearedTitle' : 'exclusive.title')}
+            >
+              <List type="unordered">
+                {clashes.map((c, i) => (
+                  <ListItem key={`${c.issueKey}-${i}`}>
+                    {fmt(t(c.theirs ? 'exclusive.theirs' : 'exclusive.mine'), {
+                      key: c.issueKey || t('exclusive.hidden'),
+                      client: c.client || '—',
+                      media: c.media.map((m) => t(`media.${m}`)).join(', '),
+                      ends: c.endDate || t('ledger.perpetual'),
+                    })}
+                  </ListItem>
+                ))}
+              </List>
+              <Checkbox
+                name="exclusiveCleared"
+                label={t('exclusive.cleared')}
+                isChecked={request.exclusiveCleared === true}
+                onChange={() => setRequest((r) => ({ ...r, exclusiveCleared: !r.exclusiveCleared }))}
+                isDisabled={granted}
+              />
+            </SectionMessage>
+          )}
+
           {conflicts.length > 0 && (
             <Checkbox
               name="reconsent"
@@ -334,7 +477,7 @@ function Panel({ languageButton }) {
 
           <ButtonGroup>
             {granted ? (
-              <Button onClick={reopen} isDisabled={saving}>
+              <Button onClick={() => reopen(false)} isDisabled={saving}>
                 {t('action.reopen')}
               </Button>
             ) : (
@@ -361,7 +504,7 @@ function Panel({ languageButton }) {
             ))}
           </List>
           <Label labelFor="client-message">{t('missing.messageLabel')}</Label>
-          <TextArea id="client-message" value={clientMessage} isReadOnly resize="auto" />
+          <TextArea id="client-message" value={clientMessage} isReadOnly resize="auto" minimumRows={8} />
         </SectionMessage>
       )}
 
@@ -374,6 +517,50 @@ function Panel({ languageButton }) {
             ))}
           </List>
         </SectionMessage>
+      )}
+
+      {/* A. Extra use the client asked for */}
+      {extra && !graph.loading && (
+        <SectionMessage appearance="warning" title={fmt(t('extra.title'), { extra: money(extra.extra) })}>
+          <Text>{t(granted ? 'extra.bodyGranted' : 'extra.body')}</Text>
+          <DynamicTable
+            rows={[
+              ['current', extra.current],
+              ['expanded', extra.expandedTotal],
+              ['extra', extra.extra],
+            ].map(([k, v]) => ({
+              key: k,
+              cells: [
+                { key: 'l', content: k === 'extra' ? <Strong>{t(`extra.${k}`)}</Strong> : t(`extra.${k}`) },
+                { key: 'v', content: k === 'extra' ? <Strong>{money(v)}</Strong> : money(v) },
+              ],
+            }))}
+          />
+          {extra.refused.length > 0 && (
+            <Text>{fmt(t('extra.refused'), { stages: extra.refused.map((s) => t(`aiShort.${s}`)).join(', ') })}</Text>
+          )}
+          <Label labelFor="extra-message">{t('extra.messageLabel')}</Label>
+          <TextArea id="extra-message" value={extraMessage} isReadOnly resize="auto" minimumRows={10} />
+          {granted ? (
+            <Button onClick={() => reopen(false)} isDisabled={saving}>
+              {t('action.reopen')}
+            </Button>
+          ) : (
+            <Button onClick={addExtraToTerms}>{t('extra.apply')}</Button>
+          )}
+        </SectionMessage>
+      )}
+
+      {/* E. Licence confirmation for the client */}
+      {granted && (
+        <Box xcss={sectionStyle}>
+          <Heading size="small">{t('licence.title')}</Heading>
+          <Text>{t('licence.intro')}</Text>
+          <Label labelFor="licence-en">{t('licence.english')}</Label>
+          <TextArea id="licence-en" value={licenceText(job, 'en', (n, c) => formatMoney(n, c, 'en-US'))} isReadOnly resize="auto" minimumRows={18} />
+          <Label labelFor="licence-ja">{t('licence.japanese')}</Label>
+          <TextArea id="licence-ja" value={licenceText(job, 'ja', (n, c) => formatMoney(n, c, 'ja-JP'))} isReadOnly resize="auto" minimumRows={18} />
+        </Box>
       )}
 
       {/* 4. Quote */}
@@ -446,17 +633,18 @@ function Panel({ languageButton }) {
         ) : (
           <Stack space="space.150">
             {/* One message per linked job, listing every stage the talent refused there. */}
-            {[...new Set(conflicts.map((c) => c.issueKey))].map((key) => (
+            {[...new Set(conflicts.map((c) => c.issueKey || 'policy'))].map((key) => (
               <SectionMessage
                 key={key}
                 appearance={request.reconsent ? 'success' : 'error'}
-                title={t(request.reconsent ? 'graph.reconfirmedTitle' : 'graph.conflictTitle')}
+                title={t(request.reconsent ? 'graph.reconfirmedTitle' : key === 'policy' ? 'policy.conflictTitle' : 'graph.conflictTitle')}
               >
                 <Text>
-                  {fmt(t('graph.conflictBody'), {
+                  {fmt(t(key === 'policy' ? 'policy.conflictBody' : 'graph.conflictBody'), {
                     key,
+                    name: policy?.name || request.talent,
                     stage: conflicts
-                      .filter((c) => c.issueKey === key)
+                      .filter((c) => (c.issueKey || 'policy') === key)
                       .map((c) => t(`aiShort.${c.stage}`))
                       .join(', '),
                   })}

@@ -8,6 +8,6 @@
     "react": "^18.2.0"
   },
   "scripts": {
-    "test": "node --test test/rights.test.mjs"
+    "test": "node --test test/rights.test.mjs test/extras.test.mjs"
   }
 }

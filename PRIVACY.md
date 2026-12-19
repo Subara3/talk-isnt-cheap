@@ -7,10 +7,12 @@ Talk Isn't Cheap is an Atlassian Forge app for Jira, made by Subara3. This page 
 ## What the app stores
 
 - **Job records** entered in the app: talent name, client name, number of lines, media, term, territory, exclusivity, AI consent answers, the quote, the Jira work item key and summary, and the Atlassian account ID of the assignee and of the person who last updated the record.
+- **Talents' standing AI policies** entered in the app: the talent's name, an answer for each AI stage, an optional note, and the Atlassian account ID of the person who last updated it.
+- **What happened after a licence ended** (taken down or renewed), with the date and the Atlassian account ID of the person who recorded it.
 - **The rate card** set by a Jira administrator.
 - **Each user's language choice**, stored with their Atlassian account ID.
 
-The app also writes into Jira on your site: a summary of each job's terms as an issue property (so Jira can search it and check it in workflows), comments that record agreed terms and remind about ending licences, and sample work items when an administrator asks for them.
+The app also writes into Jira on your site: a summary of each job's terms as an issue property (so Jira can search it and check it in workflows), comments that record agreed terms, remind about ending licences and record a take-down or renewal, and sample work items when an administrator asks for them.
 
 ## Where it is stored
 

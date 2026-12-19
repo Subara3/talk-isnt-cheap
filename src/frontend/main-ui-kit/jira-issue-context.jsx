@@ -19,6 +19,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { AI_STAGES } from './lib/rights';
+import { takedownState } from './lib/extras';
 import { LocaleRoot, fmt, formatMoney } from './lib/ui';
 
 const aiAppearance = (v) => (v === 'allow' ? 'moved' : v === 'deny' ? 'removed' : 'default');
@@ -39,9 +40,19 @@ function Summary() {
   const { job, blocker, conflicts } = data;
   const r = job?.request;
 
+  const afterEnd = takedownState(job, new Date().toISOString().slice(0, 10));
+
   return (
     <Stack space="space.100">
-      {blocker ? (
+      {afterEnd === 'open' ? (
+        <SectionMessage appearance="error" title={fmt(t('takedown.title'), { date: job.endDate })}>
+          <Text>{t('takedown.stateOpen')}</Text>
+        </SectionMessage>
+      ) : afterEnd === 'removed' ? (
+        <SectionMessage appearance="success" title={t('takedown.removedTitle')}>
+          <Text>{fmt(t('takedown.removedBody'), { date: (job.afterEnd?.at || '').slice(0, 10) })}</Text>
+        </SectionMessage>
+      ) : blocker ? (
         <SectionMessage appearance="warning" title={t('delivery.blockedTitle')}>
           <Text>{t(`delivery.${blocker}`)}</Text>
         </SectionMessage>
@@ -75,7 +86,7 @@ function Summary() {
           </Inline>
           {conflicts.length > 0 && (
             <Text>
-              {fmt(t('summary.conflicts'), { keys: [...new Set(conflicts.map((c) => c.issueKey))].join(', ') })}
+              {fmt(t('summary.conflicts'), { keys: [...new Set(conflicts.map((c) => c.issueKey || t('summary.policy')))].join(', ') })}
             </Text>
           )}
         </Stack>

@@ -78,6 +78,9 @@ export const emptyRequest = () => ({
   // Set when the talent refused AI use on a linked job and the agency has
   // since obtained new written consent for this job.
   reconsent: false,
+  // Set when another client holds exclusivity for this voice in the same
+  // media and the agency has written clearance from that client.
+  exclusiveCleared: false,
 });
 
 // ---------------------------------------------------------------------------
@@ -214,11 +217,15 @@ export function termWarnings(req) {
 const SIGNALS = [
   { id: 'tv', re: /\b(tv|television|broadcast)\b|テレビ|放送/i, needs: { media: 'tv' } },
   { id: 'radio', re: /\bradio\b|ラジオ/i, needs: { media: 'radio' } },
-  { id: 'ads', re: /\b(ads?|advert\w*|commercials?|promo\w*)\b|広告|宣伝|ＣＭ|\bCM\b/i, needs: { media: 'ads' } },
+  { id: 'ads', re: /\b(ads?|advert\w*|commercials?|promo\w*|boost\w*|sponsored)\b|広告|宣伝|ＣＭ|\bCM\b|ブースト/i, needs: { media: 'ads' } },
+  { id: 'web', re: /\b(sns|social media|social|instagram|facebook|linkedin|our website|landing page)\b|SNS|インスタ|ホームページ|サイトに載せ/i, needs: { media: 'web' } },
   { id: 'streaming', re: /\b(youtube|tiktok|stream\w*)\b|配信/i, needs: { media: 'streaming' } },
   { id: 'world', re: /\b(worldwide|global|overseas|international)\b|海外|全世界/i, needs: { territory: 'world' } },
   { id: 'perpetual', re: /\b(perpetual\w*|forever|unlimited time|buy-?out)\b|無期限|永久|買い切り/i, needs: { termMonths: 0 } },
   { id: 'aiTraining', re: /\b(train(ing)?|dataset|fine-?tun\w*)\b|学習/i, needs: { ai: 'training' } },
+  // A synthetic version of the voice speaking another language: the talent
+  // never said those words, and may not be able to check them.
+  { id: 'aiLanguage', re: /\b(ai[- ]?dub\w*|voice translation|(english|spanish|chinese|korean|french|german) version|other languages|localis\w*|localiz\w*)\b|英語版|多言語|AI吹き替え|翻訳音声/i, needs: { ai: 'generation' } },
   { id: 'aiGeneration', re: /\b(clon\w*|synthetic|tts|voice model|ai voice)\b|音声合成|クローン|AI音声|生成/i, needs: { ai: 'generation' } },
 ];
 
@@ -300,13 +307,15 @@ export function consentConflicts(req, linkedGrants) {
  *
  * @returns {{matches:object[], medianPerLine:number|null}}
  */
-export function similarJobs(req, pastGrants, currentIssueKey) {
+export function similarJobs(req, pastGrants, currentIssueKey, currency) {
   const media = new Set(req.media || []);
   const matches = (pastGrants || []).filter(
     (g) =>
       g &&
       g.issueKey !== currentIssueKey &&
       g.quote &&
+      // Prices in another currency cannot be compared.
+      (!currency || !g.quote.currency || g.quote.currency === currency) &&
       g.request &&
       Number(g.request.lines) > 0 &&
       (media.size === 0 || (g.request.media || []).some((m) => media.has(m)))
@@ -316,7 +325,6 @@ export function similarJobs(req, pastGrants, currentIssueKey) {
   if (perLine.length) {
     const mid = Math.floor(perLine.length / 2);
     medianPerLine = perLine.length % 2 ? perLine[mid] : (perLine[mid - 1] + perLine[mid]) / 2;
-    medianPerLine = Math.round(medianPerLine * 100) / 100;
   }
   return { matches, medianPerLine };
 }

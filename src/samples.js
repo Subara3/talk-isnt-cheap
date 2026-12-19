@@ -3,16 +3,20 @@
  * feature without typing in a dozen jobs first.
  *
  * A Jira administrator picks a project on the Rights ledger page; the app
- * then creates eight work items in it, links the renewals to the original
- * jobs, adds client comments, and records the terms. Everything is ordinary
- * Jira data and can be deleted like any other work item.
+ * then creates ten work items in it, links the renewals to the original
+ * jobs, adds client comments, records the terms, and saves three talents'
+ * standing AI policies. Everything is ordinary Jira data and can be deleted
+ * like any other work item.
+ *
+ * Running it again on the same project only adds the samples that are not
+ * there yet (matched by summary), so it can be used to top up a demo site.
  *
  * Work items, links and comments are created as the administrator (asUser),
  * so Jira's own permission checks apply.
  */
 import api, { route } from '@forge/api';
-import { getRateCard, putJob, buildRecord, cleanRequest } from './store';
-import { syncJobAndLinked, addNote, receiptLines } from './sync';
+import { getRateCard, putJob, buildRecord, cleanRequest, savePolicy } from './store';
+import { syncJobAndLinked, syncTalent, addNote, receiptLines } from './sync';
 
 /** YYYY-MM-DD for today plus `days` (negative = in the past). */
 function day(days) {
@@ -95,7 +99,54 @@ const SAMPLES = [
     grant: true,
     request: { talent: 'Mika Sato', client: 'Owl Radio', lines: 4, media: ['radio', 'streaming'], termMonths: 12, startDate: day(-380), territory: 'region', exclusive: false, ai: { training: 'deny', generation: 'deny', use: 'allow' } },
   },
+  {
+    // Another client wants Mika Sato for a TV ad while Blue Gate Agency still
+    // holds TV and advertising exclusivity for her voice.
+    ref: 'seaside',
+    summary: 'Seaside Mart winter sale TV ad (Seaside Mart)',
+    description: 'Voice-over for a 15-second TV commercial and its online version.',
+    grant: false,
+    request: { talent: 'Mika Sato', client: 'Seaside Mart', lines: 3, media: ['tv', 'ads'], termMonths: 6, startDate: day(5), territory: 'local', exclusive: false, ai: deny },
+  },
+  {
+    // "Just a little more": an internal video grows, comment by comment, into
+    // public, paid, worldwide and AI use, while the number of lines stays 12.
+    ref: 'onboarding',
+    summary: 'Northwind Foods staff onboarding video narration (Northwind Foods)',
+    description: 'Narration for an internal onboarding video shown to new staff in Japan.',
+    grant: true,
+    comments: [
+      'The onboarding video went down really well with the team, thank you! Can we also put it on our YouTube channel?',
+      'Marketing would like to boost the YouTube video as a paid ad for the recruiting season.',
+      'Our overseas branches would like to use it too, and they asked for an English version. Could that be done with AI dubbing?',
+      'Last thing: a few product names will change next year. Could we just fix those lines with an AI voice model instead of booking another session?',
+    ],
+    request: { talent: 'Aoi Mori', client: 'Northwind Foods', lines: 12, media: ['internal'], termMonths: 12, startDate: day(-20), territory: 'local', exclusive: false, ai: deny },
+  },
 ];
+
+/** Standing AI policies of the sample talents. */
+const POLICIES = [
+  {
+    name: 'Aoi Mori',
+    ai: { training: 'deny', generation: 'deny', use: 'ask' },
+    note: 'Never trains or clones her voice. Ask her about each other AI use.',
+  },
+  { name: 'Ken Hayashi', ai: { training: 'ask', generation: 'ask', use: 'ask' }, note: 'Decides per project.' },
+  { name: 'Mika Sato', ai: { training: 'deny', generation: 'ask', use: 'ask' }, note: '' },
+];
+
+/** Work items already in the project, by summary, so samples are not duplicated. */
+async function existingSummaries(projectKey) {
+  const res = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ jql: `project = "${projectKey}"`, fields: ['summary'], maxResults: 200 }),
+  });
+  if (!res.ok) return {};
+  const body = await res.json();
+  return Object.fromEntries((body.issues || []).map((i) => [i.fields.summary, { id: i.id, key: i.key }]));
+}
 
 /** Choose a standard (non sub-task) work type for the project. */
 async function pickIssueType(projectKey) {
@@ -135,9 +186,18 @@ async function jira(path, body) {
 export async function createSamples(projectKey, accountId) {
   const typeId = await pickIssueType(projectKey);
   const rateCard = await getRateCard();
+  const existing = await existingSummaries(projectKey);
   const created = {}; // ref -> issue JSON
+  const added = [];
+
+  // Policies first, so the jobs below are checked against them.
+  for (const p of POLICIES) await savePolicy(p, accountId);
 
   for (const s of SAMPLES) {
+    if (existing[s.summary]) {
+      created[s.ref] = existing[s.summary]; // already there: keep it for links
+      continue;
+    }
     const fields = {
       project: { key: projectKey },
       issuetype: { id: typeId },
@@ -152,6 +212,7 @@ export async function createSamples(projectKey, accountId) {
       made = await jira(route`/rest/api/3/issue`, { fields });
     }
     created[s.ref] = made;
+    added.push(made.key);
 
     if (s.linkTo && created[s.linkTo]) {
       await jira(route`/rest/api/3/issueLink`, {
@@ -173,5 +234,9 @@ export async function createSamples(projectKey, accountId) {
     if (s.grant) await addNote(record.issueId, receiptLines(record));
   }
 
-  return Object.values(created).map((i) => i.key);
+  // Re-check every job of the sample talents, so jobs saved before a policy
+  // existed are checked against it too.
+  for (const p of POLICIES) await syncTalent(p.name);
+
+  return added;
 }
