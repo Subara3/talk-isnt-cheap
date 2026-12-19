@@ -1,6 +1,6 @@
 /**
  * Storage and permission helpers shared by every backend entry point
- * (resolver, scheduled trigger, Rovo actions).
+ * (resolver and scheduled trigger).
  *
  * Storage layout (Forge Key-Value Storage):
  *   job:<issueId>        -> job record (see buildRecord)

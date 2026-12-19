@@ -37,8 +37,6 @@ Fields: `voiceStatus`, `voiceTalent`, `voiceClient`, `voiceMedia`, `voiceTerrito
 
 **Expiry reminders**: every day the app posts a note on each job whose licence ends within 30 days or has ended, once per end date.
 
-**Rovo agent, "Voice rights assistant"**: answers "Where is Aoi Mori's voice used, and did she allow any AI use?", "Which licences end in the next 60 days?" and "What terms were agreed on this work item?" from the recorded terms (on sites with Rovo).
-
 **Rights ledger (Jira global page)**
 
 - Every recorded job: talent, client, media, territory, end date, exclusivity, AI consent, total.

@@ -105,73 +105,12 @@ modules:
     - key: expiry-check
       function: expiry
       interval: day
-  # Rovo agent that answers "where is this voice used, and with which AI consent?"
-  rovo:agent:
-    - key: voice-rights-assistant
-      name: Voice rights assistant
-      description: Answers where a voice is licensed, until when, and with which AI consent, from the terms recorded in Talk Isn't Cheap.
-      prompt: resource:rovo-prompt;prompt.txt
-      conversationStarters:
-        - Where is Aoi Mori's voice used, and did she allow any AI use?
-        - Which usage licences end in the next 60 days?
-        - What terms were agreed on this work item?
-      actions:
-        - voice-usage-by-talent
-        - voice-job-terms
-        - voice-expiring
-  action:
-    - key: voice-usage-by-talent
-      name: Find where a talent's voice is used
-      function: rovo-usage
-      actionVerb: GET
-      description: >-
-        List every job recorded for a voice talent: client, media, territory,
-        licence dates, exclusivity, AI consent for training, synthetic voice
-        generation and use in the work, and the agreed total.
-      inputs:
-        talentName:
-          title: Talent name
-          type: string
-          required: true
-          description: Name of the voice talent, as written on the job, for example "Aoi Mori".
-    - key: voice-job-terms
-      name: Get the usage terms of a job
-      function: rovo-job
-      actionVerb: GET
-      description: >-
-        Get the recorded usage terms and AI consent of one job. Uses the work
-        item the user is viewing when no key is given.
-      inputs:
-        issueKey:
-          title: Work item key
-          type: string
-          required: false
-          description: Jira work item key such as VO-12. Leave empty for the work item being viewed.
-    - key: voice-expiring
-      name: List licences that are ending
-      function: rovo-expiring
-      actionVerb: GET
-      description: List recorded usage licences that end within a number of days, or have already ended, soonest first.
-      inputs:
-        days:
-          title: Days ahead
-          type: integer
-          required: false
-          description: How many days ahead to look. Defaults to 60.
   function:
     - key: resolver
       handler: index.handler
     - key: expiry
       handler: index.expiryHandler
-    - key: rovo-usage
-      handler: index.rovoUsageByTalent
-    - key: rovo-job
-      handler: index.rovoJobTerms
-    - key: rovo-expiring
-      handler: index.rovoExpiring
 resources:
-  - key: rovo-prompt
-    path: src/rovo
   - key: main-ui-kit
     path: src/frontend/main-ui-kit
     entry:

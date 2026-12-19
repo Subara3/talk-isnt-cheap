@@ -3,7 +3,6 @@
  *
  *   handler         - resolver shared by the issue panel and the Rights ledger page
  *   expiryHandler   - daily scheduled trigger (see expiry.js)
- *   rovo*           - Rovo agent actions (see rovo.js)
  *
  * Data never leaves Atlassian: the app has no egress. Job records live in
  * Forge KVS (see store.js); a flat copy is written to each work item as an
@@ -37,7 +36,6 @@ import { syncJobAndLinked, addNote, receiptLines, conflictsFor } from './sync';
 import { consentCheck, deliveryBlocker } from './frontend/main-ui-kit/lib/property';
 import { createSamples } from './samples';
 import { run as runExpiry } from './expiry';
-import { usageByTalent, jobTerms, expiring } from './rovo';
 
 const resolver = new Resolver();
 const SUPPORTED_LOCALES = ['en-US', 'ja-JP'];
@@ -176,10 +174,7 @@ resolver.define('setLocale', async ({ payload, context }) => {
 export const handler = resolver.getDefinitions();
 
 // ---------------------------------------------------------------------------
-// Scheduled trigger and Rovo actions
+// Scheduled trigger
 // ---------------------------------------------------------------------------
 
 export const expiryHandler = () => runExpiry();
-export const rovoUsageByTalent = (payload) => usageByTalent(payload);
-export const rovoJobTerms = (payload) => jobTerms(payload);
-export const rovoExpiring = (payload) => expiring(payload);
