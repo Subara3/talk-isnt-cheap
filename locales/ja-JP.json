@@ -217,7 +217,7 @@
   },
   "summary": {
     "conflicts": "リンク先でAIの利用を拒否：{keys}",
-    "openPanel": "条件の入力は、説明の上にある「アプリ」ボタンからTalk Isn't Cheapのパネルを開いて行います。",
+    "openPanel": "条件を見る・直すときは、作業項目のタイトルの横にある「アプリ」ボタンから、Talk Isn't Cheapのパネルを開いてください。",
     "policy": "声優のAI方針"
   },
   "reminder": {

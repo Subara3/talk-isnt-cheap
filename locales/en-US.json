@@ -217,7 +217,7 @@
   },
   "summary": {
     "conflicts": "Refused AI use on linked job: {keys}",
-    "openPanel": "Edit the terms in the Talk Isn't Cheap panel (Apps button above the description).",
+    "openPanel": "To see or edit the terms, open the Talk Isn't Cheap panel: click the Apps button next to the work item title.",
     "policy": "the talent's standing policy"
   },
   "reminder": {

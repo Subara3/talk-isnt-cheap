@@ -2,7 +2,7 @@
  * ui.js — small helpers shared by both screens.
  */
 import React, { useEffect, useState } from 'react';
-import { I18nProvider, Button } from '@forge/react';
+import { I18nProvider, LoadingButton } from '@forge/react';
 import { invoke, view } from '@forge/bridge';
 
 /**
@@ -44,6 +44,8 @@ export const valueOf = (e) => (e && e.target ? e.target.value : e);
 export function LocaleRoot({ children }) {
   const [locale, setLocale] = useState(undefined);
   const [loaded, setLoaded] = useState(false);
+  // Loading the other language's strings takes a few seconds: show it on the button.
+  const [switching, setSwitching] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -70,18 +72,24 @@ export function LocaleRoot({ children }) {
 
   // `effective` is only used to choose the label of the toggle button.
   const toggle = async (current) => {
+    if (switching) return;
     const next = current === 'ja-JP' ? 'en-US' : 'ja-JP';
+    setSwitching(true);
     setLocale(next);
-    await invoke('setLocale', { locale: next });
+    try {
+      await invoke('setLocale', { locale: next });
+    } finally {
+      setSwitching(false);
+    }
   };
 
   return (
     <I18nProvider locale={locale}>
       {children({
         languageButton: (currentLocale, label) => (
-          <Button appearance="subtle" spacing="compact" onClick={() => toggle(currentLocale)}>
+          <LoadingButton appearance="subtle" spacing="compact" isLoading={switching} onClick={() => toggle(currentLocale)}>
             {label}
-          </Button>
+          </LoadingButton>
         ),
       })}
     </I18nProvider>
