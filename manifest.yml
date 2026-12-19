@@ -143,6 +143,7 @@ permissions:
     - read:graph:issue-status:jira
     - read:graph:project:jira
     - read:graph:user:atlassian
+    - read:graph:team:atlassian
 translations:
   resources:
     - key: en-US

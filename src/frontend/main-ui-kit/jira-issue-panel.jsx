@@ -46,7 +46,7 @@ import ForgeReconciler, {
   useTranslation,
   xcss,
 } from '@forge/react';
-import { invoke } from '@forge/bridge';
+import { invoke, requestJira } from '@forge/bridge';
 import {
   AI_STAGES,
   MEDIA,
@@ -68,6 +68,10 @@ import {
   spaceWorkItems,
   talentWorkItems,
   numericIssueId,
+  voiceTrail,
+  handlersOf,
+  teamsOfSpace,
+  spaceKeyOf,
 } from './lib/twg';
 import { deliveryBlocker } from './lib/property';
 import {
@@ -83,10 +87,41 @@ import { LocaleRoot, fmt, formatMoney, missingKey, valueOf } from './lib/ui';
 
 const sectionStyle = xcss({ paddingBlock: 'space.100' });
 
+/** Text of a work item description, which may come as Atlassian Document Format JSON. */
+function plainText(description) {
+  if (!description) return '';
+  const s = String(description);
+  if (!s.trim().startsWith('{')) return s;
+  try {
+    const out = [];
+    const walk = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (typeof n.text === 'string') out.push(n.text);
+      (n.content || []).forEach(walk);
+    };
+    walk(JSON.parse(s));
+    return out.join(' ');
+  } catch {
+    return s;
+  }
+}
+
 /**
  * Everything Teamwork Graph tells us about this job.
  * Each part is loaded independently so one failing query does not hide the rest.
  */
+/** Open work items assigned to a user, from Jira search (same shape as graph nodes). */
+async function openAssignedByJql(accountId) {
+  const res = await requestJira('/rest/api/3/search/jql', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jql: `assignee = "${accountId.replace(/"/g, '')}" AND resolution = Unresolved`, fields: ['summary'], maxResults: 100 }),
+  });
+  if (!res.ok) return [];
+  const body = await res.json();
+  return (body.issues || []).map((i) => ({ key: i.key, resolvedAt: null }));
+}
+
 function useGraphContext(context, talentId) {
   const [graph, setGraph] = useState({ loading: true, errors: [] });
 
@@ -105,12 +140,30 @@ function useGraphContext(context, talentId) {
       });
 
     (async () => {
-      const [graphLinked, jiraLinked, comments, space, talentItems] = await Promise.all([
+      const [graphLinked, jiraLinked, comments, space, talentItems, trail] = await Promise.all([
         safe(linkedWorkItems(cloudId, issueId), 'linked'),
         safe(jiraIssueLinks(cloudId, issueId, context.siteUrl), 'issue links'),
         safe(jobComments(cloudId, issueId), 'comments'),
         projectId ? safe(spaceWorkItems(cloudId, projectId), 'space') : Promise.resolve([]),
-        talentId ? safe(talentWorkItems(talentId), 'talent') : Promise.resolve([]),
+        // Fall back to a JQL count if the graph cannot return the assignee's work items.
+        talentId ? talentWorkItems(talentId).catch(() => openAssignedByJql(talentId)) : Promise.resolve([]),
+        safe(voiceTrail(cloudId, issueId), 'voice trail'),
+      ]);
+
+      // Who handled the recording: people who opened or updated the job or
+      // the work that uses it. And the teams linked to the other spaces.
+      const ownSpace = spaceKeyOf(context.extension.issue.key);
+      const otherSpaces = [...new Set(trail.map((t) => spaceKeyOf(t.node.key)))].filter((k) => k && k !== ownSpace);
+      const [handlers, teamLists] = await Promise.all([
+        safe(handlersOf(cloudId, [issueId, ...trail.map((t) => numericIssueId(t.node))]), 'handlers'),
+        Promise.all(
+          otherSpaces.map(async (key) => {
+            const res = await requestJira(`/rest/api/3/project/${encodeURIComponent(key)}`);
+            if (!res.ok) return { key, teams: [] };
+            const project = await res.json();
+            return { key, name: project.name, teams: await safe(teamsOfSpace(cloudId, project.id), `teams of ${key}`) };
+          })
+        ),
       ]);
 
       const linked = mergeNodes(graphLinked, jiraLinked);
@@ -130,6 +183,9 @@ function useGraphContext(context, talentId) {
           linkedGrants: jobs.filter((j) => linkedIds.has(String(j.issueId)) && j.status === 'granted'),
           pastGrants: jobs.filter((j) => j.status === 'granted'),
           comments,
+          trail,
+          handlers,
+          spaces: teamLists,
           openTalentJobs: talentItems.filter((n) => !n.resolvedAt).length,
         });
       }
@@ -157,6 +213,7 @@ function Panel({ languageButton }) {
   const [policies, setPolicies] = useState([]); // talents' standing AI policies
   const [grants, setGrants] = useState([]); // recorded jobs the user can see
   const [checks, setChecks] = useState(null); // saved checks, as the validator sees them
+  const [asked, setAsked] = useState(false); // handlers asked to delete their copies
 
   // Load the stored job (if any), the rate card, policies and recorded jobs.
   const load = () =>
@@ -183,7 +240,24 @@ function Panel({ languageButton }) {
   const missing = useMemo(() => missingFields(request), [request]);
   const q = useMemo(() => (rateCard ? quote(request, rateCard) : null), [request, rateCard]);
   const warnings = useMemo(() => termWarnings(request), [request]);
-  const signals = useMemo(() => uncoveredSignals(request, graph.comments), [request, graph.comments]);
+  const commentSignals = useMemo(() => uncoveredSignals(request, graph.comments), [request, graph.comments]);
+  // The same scan over the work that uses this recording in other spaces.
+  const trailSignals = useMemo(
+    () =>
+      (graph.trail || []).flatMap((t) =>
+        uncoveredSignals(request, [
+          { content: `${t.node.summary || ''}. ${plainText(t.node.description)}`, webUrl: t.node.webUrl },
+        ]).map((s) => ({ ...s, key: t.node.key }))
+      ),
+    [request, graph.trail]
+  );
+  const signals = useMemo(() => [...commentSignals, ...trailSignals], [commentSignals, trailSignals]);
+  // Work that uses the recording and is not finished yet.
+  const openTrail = useMemo(() => (graph.trail || []).filter((x) => !x.node.resolvedAt), [graph.trail]);
+  const otherHandlers = useMemo(
+    () => (graph.handlers || []).filter((p) => p.accountId !== context?.accountId),
+    [graph.handlers, context]
+  );
   const issueKey = context?.extension?.issue?.key;
   const policy = useMemo(() => policyFor(request, policies), [request, policies]);
   // Refusals on linked jobs and in the talent's standing policy.
@@ -255,6 +329,27 @@ function Panel({ languageButton }) {
     try {
       await invoke('confirmTakedown');
       await load();
+    } catch (e) {
+      setMessage({ appearance: 'error', text: e.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Ask everyone who handled the recording to delete their copies.
+  // The note is posted as the current user, so the mentions are theirs.
+  const askHandlers = async () => {
+    setSaving(true);
+    try {
+      const people = (graph.handlers || []).filter((p) => p.accountId !== context?.accountId);
+      await invoke('askHandlers', {
+        accountIds: people.map((p) => p.accountId),
+        text: fmt(t('trail.askText'), {
+          date: job?.endDate || '',
+          work: [issueKey, ...openTrail.map((x) => x.node.key)].join(', '),
+        }),
+      });
+      setAsked(true);
     } catch (e) {
       setMessage({ appearance: 'error', text: e.message });
     } finally {
@@ -334,6 +429,19 @@ function Panel({ languageButton }) {
       {afterEnd === 'open' && (
         <SectionMessage appearance="error" title={fmt(t('takedown.title'), { date: job.endDate })}>
           <Text>{t('takedown.body')}</Text>
+          {openTrail.length > 0 && (
+            <Text>
+              {fmt(t('trail.stillUsed'), { work: openTrail.map((x) => `${x.node.key} (${x.node.status?.name || ''})`).join(', ') })}
+            </Text>
+          )}
+          {otherHandlers.length > 0 &&
+            (asked ? (
+              <Text>{t('trail.askDone')}</Text>
+            ) : (
+              <Button onClick={askHandlers} isDisabled={saving}>
+                {fmt(t('trail.ask'), { count: otherHandlers.length })}
+              </Button>
+            ))}
           <ButtonGroup>
             <Button appearance="primary" onClick={confirmTakedown} isDisabled={saving}>
               {t('takedown.removed')}
@@ -652,11 +760,11 @@ function Panel({ languageButton }) {
               </SectionMessage>
             ))}
 
-            {signals.length > 0 && (
+            {commentSignals.length > 0 && (
               <SectionMessage appearance="warning" title={t('graph.signalsTitle')}>
                 <Text>{t('graph.signalsBody')}</Text>
                 <List type="unordered">
-                  {signals.map((s, i) => (
+                  {commentSignals.map((s, i) => (
                     <ListItem key={`${s.signal}-${i}`}>
                       <Strong>{t(`signal.${s.signal}`)}</Strong>: {s.excerpt}{' '}
                       {s.webUrl && <Link href={s.webUrl}>{t('graph.openComment')}</Link>}
@@ -665,6 +773,97 @@ function Panel({ languageButton }) {
                 </List>
               </SectionMessage>
             )}
+
+            {/* Where the recording went: work in any space that reaches this job through links. */}
+            <Heading size="xsmall">{t('trail.title')}</Heading>
+            <Text>{t('trail.intro')}</Text>
+            {graph.trail && graph.trail.length ? (
+              <DynamicTable
+                head={{
+                  cells: [
+                    { key: 'work', content: t('trail.work') },
+                    { key: 'space', content: t('trail.space') },
+                    { key: 'path', content: t('trail.path') },
+                    { key: 'status', content: t('trail.status') },
+                    { key: 'uses', content: t('trail.uses') },
+                  ],
+                }}
+                rows={graph.trail.map((x) => {
+                  const found = trailSignals.filter((s) => s.key === x.node.key);
+                  return {
+                    key: x.node.key,
+                    cells: [
+                      { key: 'work', content: <Text><Link href={x.node.webUrl || '#'}>{x.node.key}</Link> {x.node.summary}</Text> },
+                      { key: 'space', content: spaceKeyOf(x.node.key) },
+                      { key: 'path', content: x.via ? fmt(t('trail.viaTwo'), { via: x.via.key, job: issueKey }) : fmt(t('trail.viaOne'), { job: issueKey }) },
+                      { key: 'status', content: <Lozenge appearance={x.node.resolvedAt ? 'success' : 'inprogress'}>{x.node.status?.name || ''}</Lozenge> },
+                      {
+                        key: 'uses',
+                        content: found.length ? (
+                          <Inline space="space.050" shouldWrap>
+                            {[...new Set(found.map((s) => s.signal))].map((sig) => (
+                              <Lozenge key={sig} appearance="removed">{t(`signal.${sig}`)}</Lozenge>
+                            ))}
+                          </Inline>
+                        ) : (
+                          <Lozenge appearance="success">{t('trail.withinTerms')}</Lozenge>
+                        ),
+                      },
+                    ],
+                  };
+                })}
+              />
+            ) : (
+              <Text>{t('trail.none')}</Text>
+            )}
+            {trailSignals.length > 0 && (
+              <SectionMessage appearance="warning" title={t('trail.outsideTitle')}>
+                <Text>{t('trail.outsideBody')}</Text>
+                <List type="unordered">
+                  {trailSignals.map((s, i) => (
+                    <ListItem key={`${s.key}-${s.signal}-${i}`}>
+                      <Strong>{s.key}</Strong> — {t(`signal.${s.signal}`)}: {s.excerpt}
+                    </ListItem>
+                  ))}
+                </List>
+              </SectionMessage>
+            )}
+            {(graph.spaces || []).length > 0 && (
+              <Stack space="space.050">
+                <Strong>{t('trail.teamsTitle')}</Strong>
+                {graph.spaces.map((sp) => (
+                  <Text key={sp.key}>
+                    {`${sp.name || sp.key} (${sp.key}): `}
+                    {sp.teams.length
+                      ? sp.teams.map((tm, i) => (
+                          <React.Fragment key={tm.id}>
+                            {i > 0 && ', '}
+                            {tm.profileUrl ? (
+                              <Link href={tm.profileUrl}>{tm.displayName}</Link>
+                            ) : tm.teamId ? (
+                              <Link href={`${context.siteUrl}/people/team/${tm.teamId}`}>{t('trail.openTeam')}</Link>
+                            ) : (
+                              tm.displayName
+                            )}
+                          </React.Fragment>
+                        ))
+                      : t('trail.noTeam')}
+                  </Text>
+                ))}
+              </Stack>
+            )}
+            <Stack space="space.050">
+              <Strong>{t('trail.peopleTitle')}</Strong>
+              {(graph.handlers || []).length ? (
+                <Text>
+                  {graph.handlers
+                    .map((p) => `${p.accountId === context?.accountId ? t('trail.you') : p.name || p.accountId} (${p.keys.join(', ')})`)
+                    .join(' · ')}
+                </Text>
+              ) : (
+                <Text>{t('trail.peopleNone')}</Text>
+              )}
+            </Stack>
 
             {assignee?.displayName && (
               <Text>

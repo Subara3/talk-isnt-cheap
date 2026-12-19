@@ -17,6 +17,11 @@ Built on Atlassian Forge for Codegeist 2026 (Apps for Specialized Industries).
   - Client comments that ask for uses outside the current terms (TV, ads, worldwide, perpetual, AI training, AI voice), in English or Japanese.
   - Past jobs in the same space with the same media, with the agency's own median price per line.
   - How many open jobs the assignee already has.
+- **Where this recording went (Teamwork Graph, persisted Cypher queries)**: a recording rarely stays in the job it was made for. The client's marketing team opens a work item in its own space to boost the video as an ad; the localisation team links a second one to that, to make an AI-dubbed English version. Nobody comments on the voice job, so the agency never hears about it. The panel follows issue links from the job across every space the user can see, up to two links away, and shows:
+  - each work item that reuses the recording, how it connects ("through NWM-1 to VA-10") and its status;
+  - the uses it asks for that the terms do not cover, read from its summary and description. These go into the extra-use price;
+  - the Atlassian teams linked to those spaces, so the agency knows whom to talk to;
+  - the people who opened or updated the job or that work. After the licence ends, one click mentions them all in a comment asking them to delete their copies (posted as the current user).
 - **Extra use the client asks for**: usage usually goes out of scope in the comments, not in the contract ("can we also put it on YouTube?", "marketing wants to boost it", "our overseas branches want it", "could we fix the lines with an AI voice?"). The panel prices each requested use as an extra fee, leaves out AI uses the talent refused, and drafts the reply to the client. While the terms are a draft, one click adds the requested use to them.
 - **The talent's standing AI policy**: each talent's own answer for each AI stage ("always refuses", "ask each time", "allows"). The panel shows it, fills unanswered AI questions from it, and treats a job that allows what the talent always refuses as a consent conflict.
 - **Exclusivity clashes**: if another client holds an exclusive licence for this voice in the same media at the same time (or this job asks for exclusivity while another client already uses the voice there), the panel says so, and delivery is blocked until written clearance from that client is recorded.
@@ -66,18 +71,19 @@ The interface is in English and Japanese, with a switch on every screen.
    - "Northwind Foods staff onboarding video narration": an internal video that the client's comments grow into YouTube, a paid ad, overseas use and AI dubbing, with the extra fee.
    - "Seaside Mart winter sale TV ad": another client holds TV exclusivity for the same voice.
    - "Night Train podcast intro": the licence has ended and nobody has recorded the take-down.
+   - To see "Where this recording went" across spaces, choose a second project as the **other team's space** when adding the samples: the client's marketing work that reuses the onboarding narration goes there.
 5. Optional, in a company-managed project: **Project settings → Workflows → Edit**, select the transition to Done, add the rule **Talk Isn't Cheap: usage terms recorded** under "Validate details", and update the workflow.
 
 ## Data and permissions
 
 - Runs on Atlassian: there is no egress. Job records, talents' AI policies, the rate card and the language preference are stored in Forge Key-Value Storage.
-- Teamwork Graph is read with curated queries from the browser, as the current user, so results are permission-filtered.
+- Teamwork Graph is read from the browser, as the current user, so results are permission-filtered: curated queries, plus three persisted Cypher queries registered for this app. See [docs/teamwork-graph-queries.md](docs/teamwork-graph-queries.md).
 - Exclusivity clashes are found over every record, so a clash blocks delivery even when the user cannot see the other client's work item; the panel then shows the clash without that work item's key or client.
 - The backend checks, as the current user, that they can see a work item before reading or changing anything stored about it. The ledger only lists jobs the viewer can see.
 
 - The app writes only its own data into Jira: an issue property named `talkIsntCheap` (for JQL and the validator), its receipt and reminder comments, and, when an administrator asks, the sample jobs.
 
-Scopes: `storage:app`, `read:jira-work`, `write:jira-work`, `read:jira-user`, `read:graph:issue:jira`, `read:graph:issue-comment:jira`, `read:graph:issue-status:jira`, `read:graph:project:jira`, `read:graph:user:atlassian`.
+Scopes: `storage:app`, `read:jira-work`, `write:jira-work`, `read:jira-user`, `read:graph:issue:jira`, `read:graph:issue-comment:jira`, `read:graph:issue-status:jira`, `read:graph:project:jira`, `read:graph:user:atlassian`, `read:graph:team:atlassian`.
 
 ## Development
 

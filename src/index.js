@@ -11,6 +11,7 @@
  * Every resolver that reads or changes a job first fetches the work item as
  * the calling user, so people can only touch jobs they can see in Jira.
  */
+import api, { route } from '@forge/api';
 import Resolver from '@forge/resolver';
 import { kvs } from '@forge/kvs';
 import {
@@ -174,6 +175,38 @@ resolver.define('confirmTakedown', async ({ context }) => {
 });
 
 /**
+ * After a licence ended: ask the people who handled the recording (found
+ * through Teamwork Graph) to delete their copies. The comment is posted as
+ * the current user, not as the app, so it can only mention people the way the
+ * user could by hand, and Jira notifies them as usual.
+ */
+resolver.define('askHandlers', async ({ payload, context }) => {
+  const issueId = context.extension.issue.id;
+  await fetchIssueAsUser(issueId);
+  const ids = [...new Set((payload?.accountIds || []).map(String))]
+    .filter((id) => /^[A-Za-z0-9:_-]{6,128}$/.test(id))
+    .slice(0, 25);
+  if (!ids.length) throw new Error('Nobody to ask.');
+  const text = String(payload?.text || '').slice(0, 1000);
+  const mentions = ids.flatMap((id, i) => [
+    ...(i ? [{ type: 'text', text: ' ' }] : []),
+    { type: 'mention', attrs: { id } },
+  ]);
+  const body = {
+    type: 'doc',
+    version: 1,
+    content: [{ type: 'paragraph', content: [...mentions, { type: 'text', text: ` ${text}` }] }],
+  };
+  const res = await api.asUser().requestJira(route`/rest/api/3/issue/${issueId}/comment`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ body }),
+  });
+  if (!res.ok) throw new Error(`Could not post the comment (HTTP ${res.status}).`);
+  return { asked: ids.length };
+});
+
+/**
  * Jobs for a list of work item ids (found through Teamwork Graph), limited
  * to the ones the caller can see.
  */
@@ -239,7 +272,9 @@ resolver.define('createSamples', async ({ payload, context }) => {
   if (!(await isJiraAdmin())) throw new Error('Only Jira administrators can add sample jobs.');
   const key = String(payload.projectKey || '').trim();
   if (!/^[A-Z][A-Z0-9_]{1,9}$/.test(key)) throw new Error('Choose a project.');
-  return createSamples(key, context.accountId);
+  const team = String(payload.teamProjectKey || '').trim();
+  if (team && !/^[A-Z][A-Z0-9_]{1,9}$/.test(team)) throw new Error('Choose another project for the other team, or none.');
+  return createSamples(key, context.accountId, team && team !== key ? team : null);
 });
 
 /** Post expiry reminders now instead of waiting for the daily run (administrators only). */

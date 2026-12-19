@@ -125,6 +125,35 @@ const SAMPLES = [
   },
 ];
 
+/**
+ * Work of the client's other teams that reuses a recording: not voice jobs,
+ * only ordinary work items that link to one. The panel finds them through
+ * Teamwork Graph ("Where this recording went"), even two links away.
+ * They are created in the "other team" space when one is chosen.
+ */
+const TEAM_WORK = [
+  {
+    ref: 'mkt-boost',
+    summary: 'Spring recruiting campaign: boost the onboarding narration as a paid social ad',
+    description:
+      'Reuse the narration from the staff onboarding video (voice: Aoi Mori) in a paid social campaign on YouTube and Instagram for the spring recruiting season.',
+    linkTo: 'onboarding',
+  },
+  {
+    ref: 'loc-dub',
+    summary: 'English and Spanish versions of the recruiting ad with AI dubbing',
+    description:
+      'Make English and Spanish versions of the recruiting ad for the overseas branches by AI dubbing the Japanese narration.',
+    linkTo: 'mkt-boost',
+  },
+  {
+    ref: 'careers-page',
+    summary: 'Careers website: embed the onboarding video',
+    description: 'Embed the onboarding video, with its narration, on the public careers website.',
+    linkTo: 'onboarding',
+  },
+];
+
 /** Standing AI policies of the sample talents. */
 const POLICIES = [
   {
@@ -183,7 +212,7 @@ async function jira(path, body) {
  * @param {string} accountId the administrator, assigned to every sample job
  * @returns {Promise<string[]>} the created work item keys
  */
-export async function createSamples(projectKey, accountId) {
+export async function createSamples(projectKey, accountId, teamProjectKey) {
   const typeId = await pickIssueType(projectKey);
   const rateCard = await getRateCard();
   const existing = await existingSummaries(projectKey);
@@ -232,6 +261,28 @@ export async function createSamples(projectKey, accountId) {
     await putJob(record);
     await syncJobAndLinked(record);
     if (s.grant) await addNote(record.issueId, receiptLines(record));
+  }
+
+  // The client's other teams reusing the onboarding narration.
+  const teamKey = teamProjectKey || projectKey;
+  const teamType = teamKey === projectKey ? typeId : await pickIssueType(teamKey);
+  const teamExisting = teamKey === projectKey ? existing : await existingSummaries(teamKey);
+  for (const w of TEAM_WORK) {
+    if (teamExisting[w.summary]) {
+      created[w.ref] = teamExisting[w.summary];
+      continue;
+    }
+    if (!created[w.linkTo]) continue;
+    const made = await jira(route`/rest/api/3/issue`, {
+      fields: { project: { key: teamKey }, issuetype: { id: teamType }, summary: w.summary, description: adf(w.description) },
+    });
+    created[w.ref] = made;
+    added.push(made.key);
+    await jira(route`/rest/api/3/issueLink`, {
+      type: { name: 'Relates' },
+      inwardIssue: { key: made.key },
+      outwardIssue: { key: created[w.linkTo].key },
+    });
   }
 
   // Re-check every job of the sample talents, so jobs saved before a policy

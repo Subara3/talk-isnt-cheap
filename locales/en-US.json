@@ -203,12 +203,14 @@
     "ended": "Ended licences nobody has closed"
   },
   "samples": {
-    "intro": "Add ten example voice jobs to a project, with links, client comments, recorded terms and three talents' AI policies, to see every feature. They are ordinary work items and can be deleted like any other. Running it again only adds what is missing.",
+    "intro": "Add ten example voice jobs to a project, with links, client comments, recorded terms and three talents' AI policies, plus three work items of the client's other teams that reuse a recording. They are ordinary work items and can be deleted like any other. Running it again only adds what is missing.",
     "project": "Project",
     "create": "Add sample jobs",
     "creating": "Adding sample jobs…",
     "done": "Added: {keys}",
-    "none": "Every sample job is already in this project. The talent AI policies were saved."
+    "none": "Every sample job is already in this project. The talent AI policies were saved.",
+    "teamProject": "Other team's space (optional)",
+    "teamHelp": "The client's marketing team reuses the onboarding narration in its own work. Choose a second project to put that work in a different space, as in a real company; leave it empty to use the same project."
   },
   "summary": {
     "conflicts": "Refused AI use on linked job: {keys}",
@@ -276,5 +278,30 @@
     "intro": "Built from the recorded terms. Copy it into your email or contract so the client has the same terms as the ledger.",
     "english": "English",
     "japanese": "Japanese"
+  },
+  "trail": {
+    "title": "Where this recording went",
+    "intro": "Work in any space you can see that links to this job, directly or through one other work item. Found with a Teamwork Graph query registered by this app. Each one is checked for uses outside the recorded terms.",
+    "work": "Work item",
+    "space": "Space",
+    "path": "How it is linked",
+    "status": "Status",
+    "uses": "Uses it asks for",
+    "viaOne": "Linked to {job}",
+    "viaTwo": "Through {via} to {job}",
+    "withinTerms": "Within the terms",
+    "none": "No other work links to this job.",
+    "outsideTitle": "Other teams are using this recording outside the terms",
+    "outsideBody": "These work items ask for uses the terms do not cover. They are included in the extra-use price above.",
+    "teamsTitle": "Teams linked to those spaces",
+    "noTeam": "no team linked",
+    "peopleTitle": "People who opened or updated this job or that work",
+    "peopleNone": "Nobody yet.",
+    "stillUsed": "Work that uses this recording is still open: {work}.",
+    "ask": "Ask the {count} people who handled it to delete their copies",
+    "askDone": "Asked. They were mentioned in a comment on this work item.",
+    "askText": "The usage licence for this recording ended on {date}. Please delete any copies you keep and remove the recording from published material ({work}), or tell us if a renewal is needed.",
+    "openTeam": "Open the linked team",
+    "you": "You"
   }
 }

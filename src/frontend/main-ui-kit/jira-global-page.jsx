@@ -338,6 +338,7 @@ function ReminderButton({ t }) {
 function SampleJobs({ t, onCreated }) {
   const [projects, setProjects] = useState(null);
   const [project, setProject] = useState(null);
+  const [team, setTeam] = useState(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
 
@@ -352,7 +353,7 @@ function SampleJobs({ t, onCreated }) {
     setBusy(true);
     setMsg(null);
     try {
-      const keys = await invoke('createSamples', { projectKey: project.value });
+      const keys = await invoke('createSamples', { projectKey: project.value, teamProjectKey: team?.value || null });
       setMsg({
         appearance: 'success',
         text: keys.length ? fmt(t('samples.done'), { keys: keys.join(', ') }) : t('samples.none'),
@@ -372,6 +373,15 @@ function SampleJobs({ t, onCreated }) {
       {msg && <SectionMessage appearance={msg.appearance}><Text>{msg.text}</Text></SectionMessage>}
       <Label labelFor="sample-project">{t('samples.project')}</Label>
       <Select id="sample-project" options={projects} value={project} onChange={setProject} />
+      <Label labelFor="sample-team">{t('samples.teamProject')}</Label>
+      <Text>{t('samples.teamHelp')}</Text>
+      <Select
+        id="sample-team"
+        isClearable
+        options={projects.filter((p) => p.value !== project?.value)}
+        value={team}
+        onChange={setTeam}
+      />
       <Box>
         <Button appearance="primary" onClick={create} isDisabled={!project || busy}>
           {t(busy ? 'samples.creating' : 'samples.create')}
