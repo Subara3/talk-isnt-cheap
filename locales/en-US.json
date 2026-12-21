@@ -301,7 +301,7 @@
       "updated": "Licence page updated",
       "linked": "The page is linked from this work item and shows under \"Pages about this work\".",
       "noConfluence": "Confluence is not available on this site, or the app is not installed in Confluence.",
-      "noSpaces": "There is no team space you can see in Confluence."
+      "noSpaces": "There is no team space you can see in Confluence. Create one in Confluence (Spaces > Create space), then choose a space again."
     }
   },
   "trail": {

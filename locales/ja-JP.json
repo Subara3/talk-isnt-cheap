@@ -301,7 +301,7 @@
       "updated": "許諾のページを更新しました",
       "linked": "このページは課題からリンクされ、「この仕事に関するページ」に表示されます。",
       "noConfluence": "このサイトではConfluenceが使えないか、アプリがConfluenceに入っていません。",
-      "noSpaces": "見られるチームスペースがConfluenceにありません。"
+      "noSpaces": "見られるチームスペースがConfluenceにありません。Confluenceで「スペース」→「スペースを作成」から作ってから、もう一度スペースを選んでください。"
     }
   },
   "trail": {
