@@ -4,6 +4,9 @@ A Jira app for voice talent agencies and small audio studios. It turns a voice r
 
 Built on Atlassian Forge for Codegeist 2026 (Apps for Specialized Industries).
 
+- Demo video (under 5 minutes): https://youtu.be/txI7ltWtgjk
+- Devpost: https://devpost.com/software/talk-isn-t-cheap
+
 ## What it does
 
 **On every job (Jira issue panel)**
@@ -124,6 +127,7 @@ npm test            # unit tests: pricing, consent rules, and the Jira fallback
 forge lint
 forge deploy -e development
 forge install --site <your-site>.atlassian.net --product jira -e development
+# Confluence is optional and joins the same installation (manifest `compatibility`), so the macros read the same records.
 forge install --site <your-site>.atlassian.net --product confluence -e development
 ```
 
