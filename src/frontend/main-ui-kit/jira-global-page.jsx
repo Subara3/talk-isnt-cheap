@@ -617,7 +617,8 @@ function Setup({ t, context, jobs }) {
   const site = context?.siteUrl || '';
   const items = [
     { key: 'jira', ok: true, text: t('setup.jira') },
-    { key: 'confluence', ok: !!status.confluence, text: t(status.confluence ? 'setup.confluenceOk' : 'setup.confluenceTodo') },
+    // Confluence is needed for the macros and pages; when the graph already answers it is optional.
+    { key: 'confluence', ok: !!status.confluence, optional: graph === 'ok', text: t(status.confluence ? 'setup.confluenceOk' : 'setup.confluenceTodo') },
     {
       key: 'graph',
       ok: graph === 'ok' ? true : graph === 'checking' ? null : false,
@@ -819,7 +820,8 @@ function Ledger({ languageButton }) {
       {/* Jira already shows the page title, so only the language switch goes here. */}
       <Inline alignInline="end">{languageButton(locale, t('app.switchLanguage'))}</Inline>
 
-      <Setup t={t} context={context} jobs={data.jobs} />
+      {/* key: check again when the sample jobs add the first jobs. */}
+      <Setup key={data.jobs.length > 0 ? 'jobs' : 'empty'} t={t} context={context} jobs={data.jobs} />
 
       <Inline space="space.200" shouldWrap>
         <Stat label={t('ledger.statGrants')} value={derived.granted.length} />

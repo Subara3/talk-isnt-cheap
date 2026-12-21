@@ -462,7 +462,7 @@
     "step": "手順",
     "jira": "Jiraに入っています。",
     "confluenceOk": "Confluenceに入っています。マクロ、許諾のページ、足跡のConfluenceページが使えます。",
-    "confluenceTodo": "同じインストールリンクから、このサイトのConfluenceにもアプリを入れてください。Freeプランで足ります。",
+    "confluenceTodo": "同じインストールリンクから、このサイトのConfluenceにもアプリを入れてください。マクロ、許諾のページ、足跡のConfluenceページに使います。Freeプランで足ります。",
     "graphOk": "このサイトでTeamwork Graphのクエリが返ってきます。",
     "graphSkipped": "Teamwork Graphは、案件が1件あると確かめます。先にサンプル案件を入れてください。",
     "graphChecking": "Teamwork Graphを確かめています…",

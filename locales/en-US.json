@@ -462,7 +462,7 @@
     "step": "Step",
     "jira": "Installed on Jira.",
     "confluenceOk": "Installed on Confluence: the macros, the licence pages and the Confluence pages on the trail work.",
-    "confluenceTodo": "Install the app on Confluence on this site too, from the same installation link. Free plans are enough.",
+    "confluenceTodo": "Install the app on Confluence on this site too, from the same installation link, for the macros, the licence pages and the Confluence pages on the trail. Free plans are enough.",
     "graphOk": "Teamwork Graph queries answer on this site.",
     "graphSkipped": "Teamwork Graph is checked once there is a job. Add the sample jobs first.",
     "graphChecking": "Checking Teamwork Graph…",
