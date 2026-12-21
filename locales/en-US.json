@@ -26,6 +26,7 @@
     "media": "Where will the voice be used?",
     "term": "For how long?",
     "start": "Licence starts",
+    "startPlaceholder": "Pick the first day of use",
     "territory": "Where in the world?",
     "exclusive": "Exclusive to this client?",
     "aiHeading": "AI consent (asked stage by stage)",

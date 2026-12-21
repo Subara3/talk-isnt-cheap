@@ -682,7 +682,7 @@ function Panel({ languageButton }) {
           />
 
           <Label labelFor="start">{t('field.start')}</Label>
-          <DatePicker id="start" value={request.startDate || undefined} onChange={set('startDate')} isDisabled={granted} />
+          <DatePicker id="start" value={request.startDate || undefined} onChange={set('startDate')} isDisabled={granted} placeholder={t('field.startPlaceholder')} />
 
           <Label labelFor="territory">{t('field.territory')}</Label>
           <Select

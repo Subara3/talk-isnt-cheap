@@ -26,6 +26,7 @@
     "media": "どこで使われますか",
     "term": "使用期間",
     "start": "使用開始日",
+    "startPlaceholder": "使い始める日を選んでください",
     "territory": "使用する地域",
     "exclusive": "この依頼主の独占ですか",
     "aiHeading": "AIへの同意（段階ごとに確認）",
